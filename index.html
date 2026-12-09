@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1B1512">
+<title>Pulso · ao vivo</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/pulso-192.png">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<style>
+@font-face{font-family:Poppins;src:url(fonts/Poppins-Regular.ttf);font-weight:400}
+@font-face{font-family:Poppins;src:url(fonts/Poppins-Medium.ttf);font-weight:500}
+@font-face{font-family:Poppins;src:url(fonts/Poppins-Bold.ttf);font-weight:700}
+:root{--paper:#F6F2EC;--card:#FFFDF9;--ink:#2A211C;--body:#4A3F37;--muted:#8A7D72;--rule:#E3DAD0;--orange:#E5662C;--terra:#B04A1C;--ocre:#B5781E;--dark:#1B1512;--gold:#C9A24D;--creme:#FBEEE5;--ardosia:#4E6E8E;--verde:#5E7D52;--petroleo:#2F6B6F;--ameixa:#7A4E6D}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--paper);color:var(--body);font-family:Poppins,system-ui,sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column;font-size:clamp(11px,1.02vw,22px)}
+/* ---------- cabeçalho ---------- */
+header{position:relative;background:var(--dark);color:var(--creme);display:flex;align-items:center;gap:1.3em;padding:1em 1.8em;overflow:hidden}
+header::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 140% at 88% -20%,rgba(229,102,44,.22),transparent 60%),radial-gradient(40% 120% at 10% 130%,rgba(201,162,77,.12),transparent 60%);pointer-events:none}
+header>*{position:relative;z-index:1}
+.marca{display:flex;align-items:center;gap:.8em}
+.marca img{height:2.7em}
+.marca .t b{display:block;font-size:.82em;letter-spacing:.12em}
+.marca .t span{display:block;font-size:.68em;letter-spacing:.28em;color:var(--gold)}
+.sep{width:1px;align-self:stretch;background:#3A302A;margin:0 .2em}
+.titulo small{display:flex;align-items:center;gap:.7em;font-size:.72em;letter-spacing:.24em;color:var(--gold);text-transform:uppercase;font-weight:700}
+.vivo{display:inline-flex;align-items:center;gap:.45em;background:rgba(229,102,44,.16);border:1px solid rgba(229,102,44,.55);color:#F39A6B;border-radius:999px;padding:.18em .75em .18em .55em;letter-spacing:.2em}
+.vivo i{width:.62em;height:.62em;border-radius:50%;background:var(--orange);box-shadow:0 0 0 0 rgba(229,102,44,.7);animation:pulso 1.6s infinite}
+.vivo.off{background:rgba(138,125,114,.18);border-color:#5A4E45;color:#B9AEA3}
+.vivo.off i{background:#8A7D72;animation:none}
+@keyframes pulso{0%{box-shadow:0 0 0 0 rgba(229,102,44,.7)}70%{box-shadow:0 0 0 .7em rgba(229,102,44,0)}100%{box-shadow:0 0 0 0 rgba(229,102,44,0)}}
+.titulo b{display:block;font-size:1.75em;line-height:1.18;margin-top:.15em}
+.titulo b em{font-style:normal;color:#F39A6B}
+.total{margin-left:auto;text-align:right}
+.total b{display:block;font-size:3.4em;line-height:.95;color:#fff;font-variant-numeric:tabular-nums}
+.total span{font-size:.8em;letter-spacing:.14em;color:#E8DCCD;text-transform:uppercase}
+.qr{display:flex;align-items:center;gap:.8em;background:#fff;border-radius:.8em;padding:.45em .8em .45em .45em;color:var(--ink);cursor:pointer}
+.qr .cod{width:5.4em;height:5.4em}
+.qr .cod svg{width:100%;height:100%;display:block}
+.qr b{display:block;font-size:.95em}
+.qr span{display:block;font-size:.72em;color:var(--muted);max-width:10.5em;line-height:1.3}
+/* ---------- grade ---------- */
+main{flex:1;display:grid;grid-template-columns:1fr 1.15fr 1fr;grid-template-rows:1fr 1fr;gap:1.05em;padding:1.1em 1.6em .9em;min-height:0}
+.card{position:relative;background:var(--card);border:1px solid var(--rule);border-radius:1.1em;padding:1em 1.2em 1em 1.3em;display:flex;flex-direction:column;min-height:0;box-shadow:0 .1em .4em rgba(42,33,28,.04);transition:box-shadow .5s,border-color .5s}
+.card.mudou{border-color:var(--orange);box-shadow:0 0 0 .18em rgba(229,102,44,.18)}
+.card .n{position:absolute;top:-.55em;left:-.55em;width:1.9em;height:1.9em;border-radius:50%;background:var(--orange);color:#fff;font-weight:700;display:grid;place-items:center;font-size:.9em}
+.card h3{font-size:.74em;letter-spacing:.2em;text-transform:uppercase;color:var(--orange);font-weight:700}
+.card h2{font-size:1.18em;color:var(--ink);line-height:1.25;margin:.15em 0 .6em}
+.barras{display:flex;flex-direction:column;gap:.6em;flex:1;justify-content:center;min-height:0}
+.barra{display:grid;grid-template-columns:minmax(8em,14em) 1fr 2.2em;align-items:center;gap:.7em;font-size:1.04em;line-height:1.2;color:var(--ink)}
+.barra span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barra .tr{height:1.2em;background:#F1E7DC;border-radius:.6em;overflow:hidden}
+.barra .tr i{display:block;height:100%;border-radius:.6em;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.barra b{text-align:right;font-variant-numeric:tabular-nums}
+.barra.top span:first-child{font-weight:700}
+svg.fig{width:100%;flex:1;min-height:0}
+.legenda{font-size:.74em;color:var(--muted);margin-top:.45em;line-height:1.35}
+.niveis{display:flex;flex-direction:column;gap:.85em;flex:1;justify-content:center}
+.nv{display:grid;grid-template-columns:3.4em 1fr 2.6em;gap:.8em;align-items:center}
+.nv .c{width:3.4em;height:3.4em;font-size:.95em;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700}
+.nv b{color:var(--ink);font-size:.98em;line-height:1.25;display:block}
+.nv .tr{display:block;height:.75em;background:#F1E7DC;border-radius:.4em;overflow:hidden;margin-top:.3em}
+.nv .tr i{display:block;height:100%;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.nv .num{text-align:right;font-weight:700;color:var(--ink);font-size:1.3em;font-variant-numeric:tabular-nums}
+.vazio{color:var(--muted);font-size:.95em;text-align:center;margin:auto;line-height:1.4}
+/* ---------- rodapé ---------- */
+footer{display:flex;align-items:center;gap:1.4em;font-size:.74em;color:var(--muted);padding:0 1.8em .8em}
+footer .dir{margin-left:auto;display:flex;gap:1.2em}
+footer kbd{font-family:inherit;border:1px solid var(--rule);border-bottom-width:2px;border-radius:.35em;padding:0 .4em;color:var(--ink);background:#fff}
+/* ---------- aviso de novas respostas ---------- */
+.toast{position:fixed;top:1.2em;left:50%;transform:translate(-50%,-400%);background:var(--orange);color:#fff;font-weight:700;border-radius:999px;padding:.55em 1.3em;font-size:1.05em;box-shadow:0 .4em 1.4em rgba(176,74,28,.35);transition:transform .45s cubic-bezier(.2,.8,.2,1);z-index:20}
+.toast.on{transform:translate(-50%,0)}
+/* ---------- tela do código ---------- */
+.palco .topo{position:absolute;top:2em;left:2.4em;right:2.4em;display:flex;align-items:center;gap:1em}
+.palco .topo img{height:3em}
+.palco .topo b{display:block;font-size:.95em;letter-spacing:.12em}
+.palco .topo span.r{display:block;font-size:.75em;letter-spacing:.28em;color:var(--gold)}
+.palco .topo .vivo{margin-left:auto;font-size:.9em}
+.palco{position:fixed;inset:0;background:radial-gradient(70% 90% at 80% 10%,rgba(229,102,44,.25),transparent 60%),var(--dark);color:var(--creme);display:none;align-items:center;justify-content:center;gap:5em;z-index:30;padding:3em}
+.palco.on{display:flex}
+.palco .q{background:#fff;border-radius:1.4em;padding:1.2em;width:min(42vh,34vw);height:min(42vh,34vw)}
+.palco .q svg{width:100%;height:100%}
+.palco small{display:block;color:var(--gold);letter-spacing:.24em;font-size:.9em;font-weight:700;text-transform:uppercase}
+.palco h1{font-size:3.4em;line-height:1.1;margin:.3em 0 .4em;max-width:13em}
+.palco h1 em{font-style:normal;color:#F39A6B}
+.palco p{font-size:1.4em;color:#E8DCCD}
+.palco .url{margin-top:1.2em;font-size:1.15em;color:#fff;font-weight:700}
+.palco .cont{margin-top:1.4em;font-size:1.2em;color:#F39A6B;font-weight:700}
+</style>
+</head>
+<body>
+<header>
+  <div class="marca"><img src="logo-gt-mark.png" alt=""><div class="t"><b>GINO TERENTIM</b><span>RETHINKING LEARNING</span></div></div>
+  <div class="sep"></div>
+  <div class="titulo"><small><span class="vivo" id="vivo"><i></i>AO VIVO</span><span id="evento"></span></small><b id="tit"></b></div>
+  <div class="total"><b id="total">0</b><span>respostas</span></div>
+  <div class="qr" id="abrirQR" title="Mostrar o código em tela cheia (Q)"><div class="cod" id="qr1"></div><div><b>Aponte a câmera</b><span id="url1"></span></div></div>
+</header>
+<main id="grade"></main>
+<footer><span id="rodape"></span><div class="dir"><span id="hora">Conectando…</span><span><kbd>F</kbd> tela cheia · <kbd>Q</kbd> código</span></div></footer>
+<div class="toast" id="toast"></div>
+<div class="palco" id="palco"><div class="topo"><img src="logo-gt-mark.png" alt=""><div><b>GINO TERENTIM</b><span class="r">RETHINKING LEARNING</span></div><span class="vivo"><i></i>AO VIVO</span></div><div class="q" id="qr2"></div><div><small id="pevento"></small><h1 id="ptit"></h1><p id="psub"></p><div class="url" id="url2"></div><div class="cont" id="pcont"></div></div></div>
+<script>const PADRAO = "connectere";
+const EVENTOS = {
+ "connectere": {
+  "nome": "Mapa de Uso da IA",
+  "cliente": "Convenção Connectere 2026",
+  "tipo": "mapa-ia",
+  "api": "https://script.google.com/macros/s/AKfycbyOzYMrSjWr6sessQbl8pvWnvcg30N6Kt35GgPVggBjZxq4UzFPVDOzdQ_tAC7EgcGC/exec",
+  "titulo": "A visão da Connectere, <em>ao vivo.</em>",
+  "chamada": "Onde a sua energia se dissipa hoje, <em>e onde a IA pode devolver parte dela a partir de amanhã?</em>",
+  "sub": "Cinco perguntas no celular, cerca de cinco minutos, sem nome e sem e-mail.",
+  "resposta": "https://ginoterentimjr.github.io/pulso/connectere/",
+  "curta": "ginoterentimjr.github.io/pulso/connectere",
+  "rodape": "Sem nome e sem e-mail. Sem ranking de áreas. Atualização automática a cada 4 segundos.",
+  "intervalo": 4000,
+  "qr": "\n<svg version=\"1.1\" viewBox=\"0 0 35 35\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M1,1H2V2H1zM2,1H3V2H2zM3,1H4V2H3zM4,1H5V2H4zM5,1H6V2H5zM6,1H7V2H6zM7,1H8V2H7zM9,1H10V2H9zM10,1H11V2H10zM11,1H12V2H11zM13,1H14V2H13zM14,1H15V2H14zM18,1H19V2H18zM20,1H21V2H20zM21,1H22V2H21zM22,1H23V2H22zM24,1H25V2H24zM27,1H28V2H27zM28,1H29V2H28zM29,1H30V2H29zM30,1H31V2H30zM31,1H32V2H31zM32,1H33V2H32zM33,1H34V2H33zM1,2H2V3H1zM7,2H8V3H7zM9,2H10V3H9zM10,2H11V3H10zM13,2H14V3H13zM14,2H15V3H14zM19,2H20V3H19zM21,2H22V3H21zM22,2H23V3H22zM24,2H25V3H24zM27,2H28V3H27zM33,2H34V3H33zM1,3H2V4H1zM3,3H4V4H3zM4,3H5V4H4zM5,3H6V4H5zM7,3H8V4H7zM10,3H11V4H10zM11,3H12V4H11zM12,3H13V4H12zM13,3H14V4H13zM16,3H17V4H16zM17,3H18V4H17zM18,3H19V4H18zM25,3H26V4H25zM27,3H28V4H27zM29,3H30V4H29zM30,3H31V4H30zM31,3H32V4H31zM33,3H34V4H33zM1,4H2V5H1zM3,4H4V5H3zM4,4H5V5H4zM5,4H6V5H5zM7,4H8V5H7zM9,4H10V5H9zM10,4H11V5H10zM12,4H13V5H12zM13,4H14V5H13zM15,4H16V5H15zM16,4H17V5H16zM17,4H18V5H17zM20,4H21V5H20zM21,4H22V5H21zM23,4H24V5H23zM25,4H26V5H25zM27,4H28V5H27zM29,4H30V5H29zM30,4H31V5H30zM31,4H32V5H31zM33,4H34V5H33zM1,5H2V6H1zM3,5H4V6H3zM4,5H5V6H4zM5,5H6V6H5zM7,5H8V6H7zM11,5H12V6H11zM12,5H13V6H12zM14,5H15V6H14zM15,5H16V6H15zM18,5H19V6H18zM21,5H22V6H21zM23,5H24V6H23zM25,5H26V6H25zM27,5H28V6H27zM29,5H30V6H29zM30,5H31V6H30zM31,5H32V6H31zM33,5H34V6H33zM1,6H2V7H1zM7,6H8V7H7zM10,6H11V7H10zM11,6H12V7H11zM12,6H13V7H12zM15,6H16V7H15zM18,6H19V7H18zM20,6H21V7H20zM21,6H22V7H21zM25,6H26V7H25zM27,6H28V7H27zM33,6H34V7H33zM1,7H2V8H1zM2,7H3V8H2zM3,7H4V8H3zM4,7H5V8H4zM5,7H6V8H5zM6,7H7V8H6zM7,7H8V8H7zM9,7H10V8H9zM11,7H12V8H11zM13,7H14V8H13zM15,7H16V8H15zM17,7H18V8H17zM19,7H20V8H19zM21,7H22V8H21zM23,7H24V8H23zM25,7H26V8H25zM27,7H28V8H27zM28,7H29V8H28zM29,7H30V8H29zM30,7H31V8H30zM31,7H32V8H31zM32,7H33V8H32zM33,7H34V8H33zM9,8H10V9H9zM12,8H13V9H12zM15,8H16V9H15zM18,8H19V9H18zM21,8H22V9H21zM23,8H24V9H23zM24,8H25V9H24zM25,8H26V9H25zM1,9H2V10H1zM3,9H4V10H3zM4,9H5V10H4zM6,9H7V10H6zM7,9H8V10H7zM8,9H9V10H8zM12,9H13V10H12zM13,9H14V10H13zM15,9H16V10H15zM17,9H18V10H17zM18,9H19V10H18zM20,9H21V10H20zM22,9H23V10H22zM25,9H26V10H25zM27,9H28V10H27zM30,9H31V10H30zM32,9H33V10H32zM33,9H34V10H33zM1,10H2V11H1zM4,10H5V11H4zM9,10H10V11H9zM11,10H12V11H11zM12,10H13V11H12zM17,10H18V11H17zM19,10H20V11H19zM20,10H21V11H20zM21,10H22V11H21zM22,10H23V11H22zM23,10H24V11H23zM24,10H25V11H24zM27,10H28V11H27zM28,10H29V11H28zM30,10H31V11H30zM31,10H32V11H31zM32,10H33V11H32zM33,10H34V11H33zM1,11H2V12H1zM2,11H3V12H2zM3,11H4V12H3zM7,11H8V12H7zM9,11H10V12H9zM12,11H13V12H12zM13,11H14V12H13zM15,11H16V12H15zM17,11H18V12H17zM18,11H19V12H18zM23,11H24V12H23zM24,11H25V12H24zM25,11H26V12H25zM26,11H27V12H26zM28,11H29V12H28zM29,11H30V12H29zM30,11H31V12H30zM32,11H33V12H32zM33,11H34V12H33zM2,12H3V13H2zM5,12H6V13H5zM12,12H13V13H12zM13,12H14V13H13zM14,12H15V13H14zM15,12H16V13H15zM19,12H20V13H19zM20,12H21V13H20zM21,12H22V13H21zM23,12H24V13H23zM24,12H25V13H24zM25,12H26V13H25zM27,12H28V13H27zM28,12H29V13H28zM30,12H31V13H30zM33,12H34V13H33zM1,13H2V14H1zM2,13H3V14H2zM5,13H6V14H5zM6,13H7V14H6zM7,13H8V14H7zM10,13H11V14H10zM11,13H12V14H11zM12,13H13V14H12zM16,13H17V14H16zM19,13H20V14H19zM20,13H21V14H20zM23,13H24V14H23zM24,13H25V14H24zM25,13H26V14H25zM26,13H27V14H26zM28,13H29V14H28zM29,13H30V14H29zM30,13H31V14H30zM32,13H33V14H32zM33,13H34V14H33zM1,14H2V15H1zM4,14H5V15H4zM8,14H9V15H8zM9,14H10V15H9zM11,14H12V15H11zM17,14H18V15H17zM19,14H20V15H19zM25,14H26V15H25zM30,14H31V15H30zM32,14H33V15H32zM1,15H2V16H1zM2,15H3V16H2zM4,15H5V16H4zM6,15H7V16H6zM7,15H8V16H7zM11,15H12V16H11zM12,15H13V16H12zM13,15H14V16H13zM14,15H15V16H14zM15,15H16V16H15zM16,15H17V16H16zM17,15H18V16H17zM18,15H19V16H18zM19,15H20V16H19zM22,15H23V16H22zM23,15H24V16H23zM27,15H28V16H27zM28,15H29V16H28zM1,16H2V17H1zM2,16H3V17H2zM5,16H6V17H5zM6,16H7V17H6zM12,16H13V17H12zM14,16H15V17H14zM15,16H16V17H15zM17,16H18V17H17zM19,16H20V17H19zM20,16H21V17H20zM21,16H22V17H21zM22,16H23V17H22zM24,16H25V17H24zM26,16H27V17H26zM27,16H28V17H27zM29,16H30V17H29zM30,16H31V17H30zM31,16H32V17H31zM1,17H2V18H1zM2,17H3V18H2zM3,17H4V18H3zM5,17H6V18H5zM7,17H8V18H7zM9,17H10V18H9zM10,17H11V18H10zM12,17H13V18H12zM14,17H15V18H14zM16,17H17V18H16zM17,17H18V18H17zM19,17H20V18H19zM20,17H21V18H20zM21,17H22V18H21zM22,17H23V18H22zM23,17H24V18H23zM26,17H27V18H26zM27,17H28V18H27zM29,17H30V18H29zM31,17H32V18H31zM1,18H2V19H1zM3,18H4V19H3zM6,18H7V19H6zM8,18H9V19H8zM9,18H10V19H9zM10,18H11V19H10zM12,18H13V19H12zM13,18H14V19H13zM16,18H17V19H16zM18,18H19V19H18zM21,18H22V19H21zM23,18H24V19H23zM24,18H25V19H24zM25,18H26V19H25zM26,18H27V19H26zM27,18H28V19H27zM29,18H30V19H29zM30,18H31V19H30zM32,18H33V19H32zM33,18H34V19H33zM2,19H3V20H2zM4,19H5V20H4zM7,19H8V20H7zM9,19H10V20H9zM10,19H11V20H10zM14,19H15V20H14zM15,19H16V20H15zM16,19H17V20H16zM18,19H19V20H18zM21,19H22V20H21zM22,19H23V20H22zM23,19H24V20H23zM25,19H26V20H25zM28,19H29V20H28zM29,19H30V20H29zM31,19H32V20H31zM2,20H3V21H2zM3,20H4V21H3zM4,20H5V21H4zM5,20H6V21H5zM9,20H10V21H9zM12,20H13V21H12zM13,20H14V21H13zM21,20H22V21H21zM23,20H24V21H23zM25,20H26V21H25zM26,20H27V21H26zM29,20H30V21H29zM32,20H33V21H32zM7,21H8V22H7zM9,21H10V22H9zM11,21H12V22H11zM14,21H15V22H14zM15,21H16V22H15zM16,21H17V22H16zM19,21H20V22H19zM22,21H23V22H22zM24,21H25V22H24zM30,21H31V22H30zM31,21H32V22H31zM33,21H34V22H33zM1,22H2V23H1zM3,22H4V23H3zM5,22H6V23H5zM8,22H9V23H8zM11,22H12V23H11zM14,22H15V23H14zM16,22H17V23H16zM19,22H20V23H19zM22,22H23V23H22zM23,22H24V23H23zM24,22H25V23H24zM27,22H28V23H27zM30,22H31V23H30zM31,22H32V23H31zM33,22H34V23H33zM4,23H5V24H4zM5,23H6V24H5zM7,23H8V24H7zM8,23H9V24H8zM10,23H11V24H10zM12,23H13V24H12zM17,23H18V24H17zM19,23H20V24H19zM23,23H24V24H23zM24,23H25V24H24zM26,23H27V24H26zM27,23H28V24H27zM28,23H29V24H28zM29,23H30V24H29zM32,23H33V24H32zM33,23H34V24H33zM2,24H3V25H2zM5,24H6V25H5zM9,24H10V25H9zM11,24H12V25H11zM12,24H13V25H12zM15,24H16V25H15zM17,24H18V25H17zM19,24H20V25H19zM21,24H22V25H21zM24,24H25V25H24zM25,24H26V25H25zM27,24H28V25H27zM29,24H30V25H29zM30,24H31V25H30zM32,24H33V25H32zM33,24H34V25H33zM1,25H2V26H1zM4,25H5V26H4zM5,25H6V26H5zM7,25H8V26H7zM11,25H12V26H11zM13,25H14V26H13zM15,25H16V26H15zM16,25H17V26H16zM18,25H19V26H18zM20,25H21V26H20zM23,25H24V26H23zM24,25H25V26H24zM25,25H26V26H25zM26,25H27V26H26zM27,25H28V26H27zM28,25H29V26H28zM29,25H30V26H29zM9,26H10V27H9zM11,26H12V27H11zM16,26H17V27H16zM17,26H18V27H17zM18,26H19V27H18zM20,26H21V27H20zM24,26H25V27H24zM25,26H26V27H25zM29,26H30V27H29zM30,26H31V27H30zM1,27H2V28H1zM2,27H3V28H2zM3,27H4V28H3zM4,27H5V28H4zM5,27H6V28H5zM6,27H7V28H6zM7,27H8V28H7zM9,27H10V28H9zM10,27H11V28H10zM12,27H13V28H12zM13,27H14V28H13zM14,27H15V28H14zM15,27H16V28H15zM17,27H18V28H17zM20,27H21V28H20zM22,27H23V28H22zM23,27H24V28H23zM24,27H25V28H24zM25,27H26V28H25zM27,27H28V28H27zM29,27H30V28H29zM1,28H2V29H1zM7,28H8V29H7zM9,28H10V29H9zM12,28H13V29H12zM15,28H16V29H15zM16,28H17V29H16zM17,28H18V29H17zM21,28H22V29H21zM22,28H23V29H22zM24,28H25V29H24zM25,28H26V29H25zM29,28H30V29H29zM30,28H31V29H30zM31,28H32V29H31zM32,28H33V29H32zM1,29H2V30H1zM3,29H4V30H3zM4,29H5V30H4zM5,29H6V30H5zM7,29H8V30H7zM10,29H11V30H10zM11,29H12V30H11zM14,29H15V30H14zM18,29H19V30H18zM21,29H22V30H21zM22,29H23V30H22zM23,29H24V30H23zM24,29H25V30H24zM25,29H26V30H25zM26,29H27V30H26zM27,29H28V30H27zM28,29H29V30H28zM29,29H30V30H29zM31,29H32V30H31zM1,30H2V31H1zM3,30H4V31H3zM4,30H5V31H4zM5,30H6V31H5zM7,30H8V31H7zM9,30H10V31H9zM10,30H11V31H10zM14,30H15V31H14zM15,30H16V31H15zM18,30H19V31H18zM19,30H20V31H19zM22,30H23V31H22zM23,30H24V31H23zM24,30H25V31H24zM28,30H29V31H28zM30,30H31V31H30zM31,30H32V31H31zM33,30H34V31H33zM1,31H2V32H1zM3,31H4V32H3zM4,31H5V32H4zM5,31H6V32H5zM7,31H8V32H7zM9,31H10V32H9zM10,31H11V32H10zM11,31H12V32H11zM14,31H15V32H14zM15,31H16V32H15zM19,31H20V32H19zM21,31H22V32H21zM23,31H24V32H23zM27,31H28V32H27zM28,31H29V32H28zM31,31H32V32H31zM1,32H2V33H1zM7,32H8V33H7zM12,32H13V33H12zM13,32H14V33H13zM15,32H16V33H15zM16,32H17V33H16zM17,32H18V33H17zM18,32H19V33H18zM19,32H20V33H19zM24,32H25V33H24zM25,32H26V33H25zM26,32H27V33H26zM28,32H29V33H28zM29,32H30V33H29zM33,32H34V33H33zM1,33H2V34H1zM2,33H3V34H2zM3,33H4V34H3zM4,33H5V34H4zM5,33H6V34H5zM6,33H7V34H6zM7,33H8V34H7zM9,33H10V34H9zM11,33H12V34H11zM14,33H15V34H14zM16,33H17V34H16zM18,33H19V34H18zM19,33H20V34H19zM20,33H21V34H20zM21,33H22V34H21zM22,33H23V34H22zM24,33H25V34H24zM27,33H28V34H27zM29,33H30V34H29zM30,33H31V34H30zM31,33H32V34H31z\" id=\"qr-path\" fill=\"#000000\" fill-opacity=\"1\" fill-rule=\"nonzero\" stroke=\"none\"/></svg>"
+ }
+};
+EVENTOS.connectere.dados = {
+  areas: [
+    {id: "ti", nome: "TI", icone: "code-xml"},
+    {id: "marketing", nome: "Marketing", icone: "megaphone"},
+    {id: "comercial", nome: "Comercial", icone: "handshake"},
+    {id: "implantacao", nome: "Implantação", icone: "rocket"},
+    {id: "suporte", nome: "Suporte", icone: "headset"},
+    {id: "financeiro", nome: "Financeiro", icone: "wallet"},
+    {id: "socios", nome: "Sócios", icone: "crown"}
+  ],
+  desperdicios: [
+    {id: "espera", nome: "Espera", icone: "hourglass", txt: "Trabalho parado à espera de resposta ou aprovação."},
+    {id: "defeitos", nome: "Defeitos", icone: "triangle-alert", txt: "Resposta ou documento que volta para correção."},
+    {id: "estoque", nome: "Estoque", icone: "layers", txt: "Demandas abertas que se acumulam na fila."},
+    {id: "excesso", nome: "Excesso de produção", icone: "copy-plus", txt: "Relatório completo quando bastava uma resposta."},
+    {id: "processamento", nome: "Processamento excessivo", icone: "repeat", txt: "Etapas e reuniões que não geram decisão."},
+    {id: "talento", nome: "Talento não aproveitado", icone: "graduation-cap", txt: "Especialista repetindo a mesma resposta várias vezes."},
+    {id: "transporte", nome: "Transporte", icone: "arrow-right-left", txt: "Informação copiada de um lugar para outro."},
+    {id: "movimentacao", nome: "Movimentação", icone: "move", txt: "Busca do manual, do modelo ou da resposta anterior."},
+    {id: "contexto", nome: "Troca de contexto", icone: "shuffle", txt: "Frentes simultâneas; cada troca recomeça o raciocínio."}
+  ],
+  dominios: [
+    {id: "organizar", nome: "Organizar", icone: "folder-kanban"},
+    {id: "criar", nome: "Criar", icone: "pen-line"},
+    {id: "analisar", nome: "Analisar", icone: "chart-column"},
+    {id: "comunicar", nome: "Comunicar", icone: "message-circle"},
+    {id: "automatizar", nome: "Automatizar", icone: "cog"},
+    {id: "decidir", nome: "Apoiar decisões", icone: "scale"}
+  ],
+  tarefas: {
+    ti: [["escrever e revisar código", "criar"], ["investigar falhas e analisar registros de erro", "analisar"], ["documentar funcionalidades e mudanças", "organizar"], ["responder dúvidas técnicas do Suporte e da Implantação", "comunicar"], ["criar testes automatizados", "automatizar"], ["estimar e priorizar demandas", "decidir"]],
+    marketing: [["produzir conteúdo para redes, blog e e-mail", "criar"], ["planejar campanhas e o calendário de publicações", "organizar"], ["analisar o resultado das campanhas", "analisar"], ["responder e qualificar os contatos que chegam", "comunicar"], ["automatizar publicações e relatórios", "automatizar"], ["pesquisar mercado, culturas e concorrentes", "decidir"]],
+    comercial: [["preparar propostas comerciais", "criar"], ["pesquisar o cliente antes da visita", "analisar"], ["registrar visitas e atualizar o CRM", "organizar"], ["responder dúvidas sobre o produto", "comunicar"], ["automatizar lembretes e acompanhamentos", "automatizar"], ["priorizar a carteira de oportunidades", "decidir"]],
+    implantacao: [["preparar materiais de treinamento", "criar"], ["levantar os processos da fazenda", "analisar"], ["registrar pendências e próximos passos", "organizar"], ["treinar e orientar os usuários do cliente", "comunicar"], ["configurar o sistema e importar cadastros", "automatizar"], ["definir com o cliente a ordem da implantação", "decidir"]],
+    suporte: [["escrever artigos de ajuda", "criar"], ["diagnosticar problemas no sistema", "analisar"], ["buscar respostas em manuais e chamados anteriores", "organizar"], ["responder chamados repetitivos", "comunicar"], ["classificar e encaminhar chamados", "automatizar"], ["decidir quando escalar um caso", "decidir"]],
+    financeiro: [["redigir comunicados e procedimentos", "criar"], ["preparar relatórios gerenciais", "analisar"], ["organizar documentos para a contabilidade", "organizar"], ["responder dúvidas de clientes sobre faturas", "comunicar"], ["conciliar contas e lançamentos", "automatizar"], ["acompanhar a inadimplência e priorizar cobranças", "decidir"]],
+    socios: [["preparar apresentações e reuniões", "criar"], ["acompanhar os indicadores do negócio", "analisar"], ["ler e resumir contratos e documentos", "organizar"], ["comunicar decisões à equipe", "comunicar"], ["automatizar relatórios recorrentes", "automatizar"], ["preparar análises para decisões", "decidir"]]
+  },
+  triade: ["Volume e repetição", "Conhecimento técnico", "Relacionamento e confiança"],
+  efeitos: ["Pequeno e fácil de corrigir", "Moderado", "Grande e difícil de reverter"],
+  frequencias: ["Uma vez por mês", "Toda semana", "Todo dia", "Várias vezes por dia"],
+  niveis: {
+    faz: {nome: "A pessoa faz", sub: "ponto 1 da escala: a IA fica fora da tarefa", icone: "user"},
+    apoia: {nome: "A IA apoia, a pessoa decide", sub: "pontos 2 a 5: a IA dá forma, questiona, aprimora ou propõe opções", icone: "users"},
+    executa: {nome: "A IA executa, a pessoa supervisiona", sub: "pontos 6 e 7: com aprovação ou dentro de limites claros", icone: "sparkles"}
+  },
+  criterios: ["a tarefa exigir menos tempo", "houver menos retrabalho", "a resposta chegar mais rápido a quem precisa", "o resultado tiver menos erros", "sobrar tempo para o que exige conhecimento"],
+  conferencias: [
+    {icone: "badge-check", nome: "Testar com resposta conhecida", txt: "Comparar com um resultado que você já conhece."},
+    {icone: "search", nome: "Conferir fonte e número", txt: "Todo dado, norma ou cálculo, na origem."},
+    {icone: "file-text", nome: "Registrar onde a IA errou", txt: "O registro desenha a sua fronteira."}
+  ]
+};
+</script>
+<script>// Pulso · visualização "mapa-ia": seis quadros que se atualizam ao vivo
+const RENDER = window.RENDER || {};
+RENDER["mapa-ia"] = (() => {
+  const CORES = ["#E5662C", "#B04A1C", "#B5781E", "#7A4E6D", "#4E6E8E", "#5E7D52", "#2F6B6F", "#4A3F37", "#C9A24D"];
+  const Q = [
+    ["areas", "Quem respondeu", "Por área", '<div class="barras" id="q_areas"></div><div class="legenda">Sócios e áreas com menos de três respostas aparecem em “Outras áreas”.</div>'],
+    ["desps", "Onde a energia se dissipa", "As formas mais citadas", '<div class="barras" id="q_desps"></div>'],
+    ["doms", "Domínios de uso", "Que tipo de tarefa a IA pode apoiar", '<div class="barras" id="q_doms"></div>'],
+    ["tri", "“Nesta tarefa, o que mais pesa?”", "Todas as respostas no triângulo", '<svg class="fig" id="q_tri" viewBox="0 0 340 304"></svg>'],
+    ["quad", "Frequência e efeito de um erro", "A carteira de usos imediatos", '<svg class="fig" id="q_quad" viewBox="0 0 420 240"></svg><div class="legenda">Em laranja, os usos imediatos: tarefas diárias com erro pequeno e fácil de corrigir. Em ocre, os usos com revisão.</div>'],
+    ["niveis", "Nível de delegação", "Quanto a IA assume", '<div class="niveis" id="q_niveis"></div>']
+  ];
+  let antes = {};
+  const $ = s => document.querySelector(s);
+  function barras(el, itens, cor) {
+    const max = Math.max(1, ...itens.map(i => i[1]));
+    if (!itens.length) { el.innerHTML = '<p class="vazio">Aguardando as primeiras respostas.</p>'; return; }
+    const novo = el.querySelector(".barra") === null || el.children.length !== itens.length || [...el.querySelectorAll(".barra span:first-child")].some((s, k) => s.textContent !== itens[k][0]);
+    if (novo) {
+      el.innerHTML = itens.map(([n], k) => `<div class="barra${k === 0 ? " top" : ""}"><span>${n}</span><span class="tr"><i style="width:0;background:${cor || CORES[k % CORES.length]}"></i></span><b>0</b></div>`).join("");
+      void el.offsetWidth;
+    }
+    [...el.querySelectorAll(".barra")].forEach((b, k) => { b.querySelector("i").style.width = (itens[k][1] / max * 100) + "%"; b.querySelector("b").textContent = itens[k][1]; });
+  }
+  const A = [170, 38], B = [22, 262], C = [318, 262];
+  function tri(pts) {
+    let s = `<polygon points="170,38 22,262 318,262" fill="#FDF0E8" stroke="#E5662C" stroke-width="2"/>
+    <text x="170" y="24" text-anchor="middle" font-size="14" font-weight="700" fill="#2A211C">Volume e repetição</text>
+    <text x="6" y="282" font-size="14" font-weight="700" fill="#2A211C">Conhecimento</text><text x="6" y="298" font-size="14" font-weight="700" fill="#2A211C">técnico</text>
+    <text x="334" y="282" text-anchor="end" font-size="14" font-weight="700" fill="#2A211C">Relacionamento</text><text x="334" y="298" text-anchor="end" font-size="14" font-weight="700" fill="#2A211C">e confiança</text>`;
+    pts.forEach((w, k) => { const x = w[0] * A[0] + w[1] * B[0] + w[2] * C[0], y = w[0] * A[1] + w[1] * B[1] + w[2] * C[1];
+      const novo = k >= (antes.triN || 0);
+      s += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" fill="#E5662C" fill-opacity=".55" stroke="#B04A1C" stroke-width="1">${novo ? '<animate attributeName="r" values="0;13;7" dur=".9s"/>' : ""}</circle>`; });
+    $("#q_tri").innerHTML = s;
+  }
+  function quad(m) {
+    const L = 112, T = 6, W = 300, H = 204, cw = W / 4, ch = H / 3, max = Math.max(1, ...m.flat());
+    let s = "";
+    for (let e = 0; e < 3; e++) for (let f = 0; f < 4; f++) {
+      const x = L + f * cw, y = T + (2 - e) * ch, v = m[e][f], imediato = e === 0 && f >= 2, revisao = e === 1 && f >= 2;
+      const base = imediato ? "#E5662C" : revisao ? "#B5781E" : "#8A7D72", op = 0.1 + 0.75 * v / max;
+      s += `<rect x="${x + 2}" y="${y + 2}" width="${cw - 4}" height="${ch - 4}" rx="9" fill="${base}" fill-opacity="${op}" stroke="${imediato ? "#B04A1C" : revisao ? "#B5781E" : "#E3DAD0"}" stroke-width="${imediato || revisao ? 2 : 1}" style="transition:fill-opacity .8s"/>`;
+      s += `<text x="${x + cw / 2}" y="${y + ch / 2 + 8}" text-anchor="middle" font-size="24" font-weight="700" fill="${op > 0.55 ? "#fff" : "#2A211C"}">${v}</text>`;
+    }
+    ["Pequeno", "Moderado", "Grande"].forEach((t, e) => { s += `<text x="${L - 10}" y="${T + (2 - e) * ch + ch / 2 + 6}" text-anchor="end" font-size="16" font-weight="700" fill="#2A211C">${t}</text>`; });
+    ["Mensal", "Semanal", "Diária", "Várias/dia"].forEach((t, f) => { s += `<text x="${L + f * cw + cw / 2}" y="${T + H + 24}" text-anchor="middle" font-size="15" font-weight="700" fill="#2A211C">${t}</text>`; });
+    $("#q_quad").innerHTML = s;
+  }
+  function niveis(n) {
+    const itens = [["executa", "#E5662C", "6 e 7 · A IA executa, a pessoa supervisiona"], ["apoia", "#B5781E", "2 a 5 · A IA apoia, a pessoa decide"], ["faz", "#2A211C", "1 · A pessoa faz"]];
+    const tot = Math.max(1, itens.reduce((a, [k]) => a + (n[k] || 0), 0)), el = $("#q_niveis");
+    if (!el.children.length) el.innerHTML = itens.map(([k, c, t]) => `<div class="nv" data-k="${k}"><span class="c" style="background:${c}">0%</span><span><b>${t}</b><span class="tr"><i style="width:0;background:${c}"></i></span></span><span class="num">0</span></div>`).join("");
+    itens.forEach(([k]) => { const r = el.querySelector(`[data-k="${k}"]`), v = n[k] || 0;
+      r.querySelector(".c").textContent = Math.round(v / tot * 100) + "%"; r.querySelector("i").style.width = (v / tot * 100) + "%"; r.querySelector(".num").textContent = v; });
+  }
+  const nome = (lista, id) => (lista.find(x => x.id === id) || {}).nome || id;
+  function marcar(chave, valor) {
+    const j = JSON.stringify(valor);
+    if (antes[chave] !== undefined && antes[chave] !== j) { const c = document.getElementById("c_" + chave); c.classList.add("mudou"); setTimeout(() => c.classList.remove("mudou"), 2200); }
+    antes[chave] = j;
+  }
+  return {
+    montar(el) {
+      el.innerHTML = Q.map(([k, h3, h2, corpo], i) => `<section class="card" id="c_${k}"><span class="n">${i + 1}</span><h3>${h3}</h3><h2>${h2}</h2>${corpo}</section>`).join("");
+      tri([]); quad([[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]); niveis({});
+      barras($("#q_areas"), []); barras($("#q_desps"), []); barras($("#q_doms"), []);
+    },
+    desenhar(d) {
+      const D = EV.dados;
+      barras($("#q_areas"), d.areas, "#2F6B6F"); marcar("areas", d.areas);
+      const ds = d.desps.map(([i, v]) => [nome(D.desperdicios, i), v]); barras($("#q_desps"), ds); marcar("desps", ds);
+      const dm = d.doms.map(([i, v]) => [nome(D.dominios, i), v]); barras($("#q_doms"), dm, "#4E6E8E"); marcar("doms", dm);
+      tri(d.tri); marcar("tri", d.tri.length); antes.triN = d.tri.length;
+      quad(d.quad); marcar("quad", d.quad); niveis(d.niveis); marcar("niveis", d.niveis);
+    }
+  };
+})();
+window.RENDER = RENDER;
+</script>
+<script>
+const $ = s => document.querySelector(s);
+const params = new URLSearchParams(location.search);
+let id = params.get("e") || (() => { try { return localStorage.getItem("pulso.evento"); } catch (e) { return null; } })() || PADRAO;
+if (!EVENTOS[id]) id = PADRAO;
+try { localStorage.setItem("pulso.evento", id); } catch (e) {}
+const EV = EVENTOS[id], R = RENDER[EV.tipo];
+document.title = `Pulso · ${EV.nome}`;
+$("#evento").textContent = `${EV.nome} · ${EV.cliente}`;
+$("#tit").innerHTML = EV.titulo;
+$("#url1").innerHTML = EV.curta.replace("/", "/<wbr>").replace(".io/", ".io/<br>"); $("#url2").textContent = EV.curta;
+$("#qr1").innerHTML = EV.qr; $("#qr2").innerHTML = EV.qr;
+$("#pevento").textContent = `${EV.nome} · ${EV.cliente}`; $("#ptit").innerHTML = EV.chamada; $("#psub").textContent = EV.sub;
+$("#rodape").textContent = EV.rodape;
+R.montar($("#grade"));
+let ultimo = -1, emCurso = false, falhas = 0, qrManual = null;
+function contar(el, de, ate) {
+  const t0 = performance.now(), dur = 900;
+  const passo = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(de + (ate - de) * e); if (k < 1) requestAnimationFrame(passo); };
+  requestAnimationFrame(passo);
+}
+function aviso(txt) { const t = $("#toast"); t.textContent = txt; t.classList.add("on"); clearTimeout(aviso.h); aviso.h = setTimeout(() => t.classList.remove("on"), 2600); }
+function palco(on) { $("#palco").classList.toggle("on", on); }
+async function atualizar() {
+  if (emCurso) return; emCurso = true;
+  const ctl = new AbortController(), h = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const r = await fetch(EV.api, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body: JSON.stringify({acao: "painel"}), signal: ctl.signal});
+    const d = await r.json(); if (!d.ok) throw new Error("servico");
+    falhas = 0; $("#vivo").classList.remove("off");
+    if (d.total !== ultimo) {
+      if (ultimo >= 0 && d.total > ultimo) aviso(d.total - ultimo === 1 ? "+1 nova resposta" : `+${d.total - ultimo} novas respostas`);
+      contar($("#total"), Math.max(0, ultimo), d.total);
+      R.desenhar(d, ultimo >= 0);
+      ultimo = d.total;
+      $("#pcont").textContent = d.total ? `${d.total} ${d.total === 1 ? "resposta" : "respostas"} até agora` : "";
+      if (qrManual === null) palco(d.total === 0);
+    }
+    $("#hora").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR");
+  } catch (e) {
+    falhas++; if (falhas > 1) { $("#vivo").classList.add("off"); $("#hora").textContent = "Reconectando…"; }
+  } finally { clearTimeout(h); emCurso = false; }
+}
+document.addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if (k === "f") { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
+  if (k === "q") { qrManual = !$("#palco").classList.contains("on"); palco(qrManual); }
+  if (k === "escape") { qrManual = false; palco(false); }
+});
+$("#abrirQR").onclick = () => { qrManual = true; palco(true); };
+$("#palco").onclick = () => { qrManual = false; palco(false); };
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+atualizar(); setInterval(() => { if (!document.hidden) atualizar(); }, EV.intervalo || 4000);
+</script>
+</body>
+</html>
