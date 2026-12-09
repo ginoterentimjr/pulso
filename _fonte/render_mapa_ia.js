@@ -10,6 +10,8 @@ RENDER["mapa-ia"] = (() => {
     ["quad", "Frequência e efeito de um erro", "A carteira de usos imediatos", '<svg class="fig" id="q_quad" viewBox="0 0 420 240"></svg><div class="legenda">Em laranja, os usos imediatos: tarefas diárias com erro pequeno e fácil de corrigir. Em ocre, os usos com revisão.</div>'],
     ["niveis", "Nível de delegação", "Quanto a IA assume", '<div class="niveis" id="q_niveis"></div>']
   ];
+  const TOM = {areas: "#2F6B6F", desps: "#E5662C", doms: "#4E6E8E", tri: "#B5781E", quad: "#B04A1C", niveis: "#7A4E6D"};
+  const ICO = window.ICONES_PULSO || {};
   let antes = {};
   const $ = s => document.querySelector(s);
   function barras(el, itens, cor) {
@@ -61,7 +63,7 @@ RENDER["mapa-ia"] = (() => {
   }
   return {
     montar(el) {
-      el.innerHTML = Q.map(([k, h3, h2, corpo], i) => `<section class="card" id="c_${k}"><span class="n">${i + 1}</span><h3>${h3}</h3><h2>${h2}</h2>${corpo}</section>`).join("");
+      el.innerHTML = Q.map(([k, h3, h2, corpo], i) => `<section class="card" id="c_${k}" style="--tom:${TOM[k]}"><span class="n">${i + 1}</span><span class="ic">${ICO[k]}</span><h3>${h3}</h3><h2>${h2}</h2>${corpo}</section>`).join("");
       tri([]); quad([[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]); niveis({});
       barras($("#q_areas"), []); barras($("#q_desps"), []); barras($("#q_doms"), []);
     },

@@ -46,7 +46,13 @@ js_ev += "EVENTOS.connectere.dados = " + dados_js() + ";\n"
 # ------------------------------------------------------------ painel (aplicativo instalável)
 OUT.mkdir(parents=True, exist_ok=True)
 h = (SRC / "painel.html").read_text()
-h = h.replace("{{EVENTOS}}", js_ev).replace("{{RENDER}}", (SRC / "render_mapa_ia.js").read_text())
+def lucide(n):
+    s = (pathlib.Path("/home/claude/lucide/package/icons") / f"{n}.svg").read_text()
+    s = re.sub(r"<!--.*?-->", "", s, flags=re.S).strip()
+    s = re.sub(r"\s+", " ", s)
+    return re.sub(r"<svg[^>]*>", lambda m: re.sub(r'\s(class|width|height)="[^"]*"', "", m.group(0)), s, count=1)
+ico = {"areas": lucide("users"), "desps": lucide("activity"), "doms": lucide("shapes"), "tri": lucide("triangle"), "quad": lucide("grid-2x2"), "niveis": lucide("sliders-horizontal")}
+h = h.replace("{{EVENTOS}}", js_ev + "window.ICONES_PULSO = " + json.dumps(ico) + ";\n").replace("{{RENDER}}", (SRC / "render_mapa_ia.js").read_text())
 assert "{{" not in h
 (OUT / "index.html").write_text(h)
 
@@ -103,6 +109,7 @@ icone(512, 0.26, "pulso-maskable-512.png", redondo=False); icone(180, 0.18, "app
 for f in (MAPA / "site/fonts").iterdir():
     shutil.copy(f, OUT / "fonts" / f.name)
 shutil.copy(MAPA / "site/logo-gt-mark.png", OUT / "logo-gt-mark.png")
+(OUT / "img").mkdir(exist_ok=True); shutil.copy(SRC / "cabecalho.jpg", OUT / "img" / "cabecalho.jpg")
 
 # ------------------------------------------------------------ aplicativo do participante (Connectere)
 dst = OUT / "connectere"; dst.mkdir(exist_ok=True)
