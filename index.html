@@ -16,6 +16,8 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:var(--paper);color:var(--body);font-family:Poppins,system-ui,sans-serif;overflow:hidden}
 body{display:flex;flex-direction:column;font-size:clamp(11px,1.02vw,22px)}
+body.embed{font-size:min(1.02vw,1.8vh)}
+body.embed .teclas{display:none}
 /* ---------- cabeçalho ---------- */
 header{position:relative;background:var(--dark) url(img/cabecalho.jpg) center/cover;color:var(--creme);display:flex;align-items:center;gap:1.3em;padding:1em 1.8em;overflow:hidden}
 header::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 140% at 88% -20%,rgba(229,102,44,.22),transparent 60%),radial-gradient(40% 120% at 10% 130%,rgba(201,162,77,.12),transparent 60%);pointer-events:none}
@@ -102,7 +104,7 @@ footer kbd{font-family:inherit;border:1px solid var(--rule);border-bottom-width:
   <div class="qr" id="abrirQR" title="Mostrar o código em tela cheia (Q)"><div class="cod" id="qr1"></div><div><b>Aponte a câmera</b><span id="url1"></span></div></div>
 </header>
 <main id="grade"></main>
-<footer><span id="rodape"></span><div class="dir"><span id="hora">Conectando…</span><span><kbd>F</kbd> tela cheia · <kbd>Q</kbd> código</span></div></footer>
+<footer><span id="rodape"></span><div class="dir"><span id="hora">Conectando…</span><span class="teclas"><kbd>F</kbd> tela cheia · <kbd>Q</kbd> código</span></div></footer>
 <div class="toast" id="toast"></div>
 <div class="palco" id="palco"><div class="topo"><img src="logo-gt-mark.png" alt=""><div><b>GINO TERENTIM</b><span class="r">RETHINKING LEARNING</span></div><span class="vivo"><i></i>AO VIVO</span></div><div class="q" id="qr2"></div><div><small id="pevento"></small><h1 id="ptit"></h1><p id="psub"></p><div class="url" id="url2"></div><div class="cont" id="pcont"></div></div></div>
 <script>const PADRAO = "connectere";
@@ -261,9 +263,11 @@ window.RENDER = RENDER;
 <script>
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
-let id = params.get("e") || (() => { try { return localStorage.getItem("pulso.evento"); } catch (e) { return null; } })() || PADRAO;
+const EMBED = params.has("embed");
+if (EMBED) document.body.classList.add("embed");
+let id = params.get("e") || (EMBED ? null : (() => { try { return localStorage.getItem("pulso.evento"); } catch (e) { return null; } })()) || PADRAO;
 if (!EVENTOS[id]) id = PADRAO;
-try { localStorage.setItem("pulso.evento", id); } catch (e) {}
+if (!EMBED) try { localStorage.setItem("pulso.evento", id); } catch (e) {}
 const EV = EVENTOS[id], R = RENDER[EV.tipo];
 document.title = `Pulso · ${EV.nome}`;
 $("#evento").textContent = `${EV.nome} · ${EV.cliente}`;
@@ -309,8 +313,8 @@ document.addEventListener("keydown", e => {
 });
 $("#abrirQR").onclick = () => { qrManual = true; palco(true); };
 $("#palco").onclick = () => { qrManual = false; palco(false); };
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-atualizar(); setInterval(() => { if (!document.hidden) atualizar(); }, EV.intervalo || 4000);
+if (!EMBED && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+atualizar(); setInterval(() => { if (EMBED || !document.hidden) atualizar(); }, EV.intervalo || 4000);
 </script>
 </body>
 </html>

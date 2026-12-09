@@ -102,6 +102,7 @@ def icone(tam, margem, saida, redondo=True):
 
 
 icone(192, 0.18, "pulso-192.png"); icone(512, 0.18, "pulso-512.png")
+for n in (32, 64, 80, 128): icone(n, 0.16, f"pulso-{n}.png")
 icone(512, 0.26, "pulso-maskable-512.png", redondo=False); icone(180, 0.18, "apple-touch-icon.png", redondo=False)
 
 # ------------------------------------------------------------ fontes e marca
@@ -110,6 +111,11 @@ for f in (MAPA / "site/fonts").iterdir():
     shutil.copy(f, OUT / "fonts" / f.name)
 shutil.copy(MAPA / "site/logo-gt-mark.png", OUT / "logo-gt-mark.png")
 (OUT / "img").mkdir(exist_ok=True); shutil.copy(SRC / "cabecalho.jpg", OUT / "img" / "cabecalho.jpg")
+# ------------------------------------------------------------ suplemento do PowerPoint
+(OUT / "addin").mkdir(exist_ok=True)
+shutil.copy(SRC / "addin/index.html", OUT / "addin/index.html")
+shutil.copy(SRC / "addin/manifest.xml", OUT / "addin/manifest.xml")
+(OUT / "eventos.json").write_text(json.dumps({k: {"nome": v["nome"], "cliente": v["cliente"], "tipo": v["tipo"]} for k, v in eventos.items()}, ensure_ascii=False, indent=1))
 
 # ------------------------------------------------------------ aplicativo do participante (Connectere)
 dst = OUT / "connectere"; dst.mkdir(exist_ok=True)

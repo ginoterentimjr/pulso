@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulso · PowerPoint</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<style>
+@font-face{font-family:Poppins;src:url(../fonts/Poppins-Regular.ttf)}
+@font-face{font-family:Poppins;font-weight:700;src:url(../fonts/Poppins-Bold.ttf)}
+html,body{margin:0;height:100%;background:#1B1512;overflow:hidden;font-family:Poppins,system-ui,sans-serif}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block}
+.escolha{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:1.2em;color:#FBEEE5;font-size:min(2vw,3.4vh)}
+.escolha.on{display:flex}
+.escolha img{height:3.2em}
+.escolha h1{margin:0;font-size:1.5em}
+.escolha h1 em{font-style:normal;color:#E5662C}
+.escolha select,.escolha button{font:inherit;font-size:.9em;padding:.5em .9em;border-radius:.5em;border:1px solid #C9A24D;background:#2A211C;color:#FBEEE5}
+.escolha button{background:#E5662C;border-color:#E5662C;color:#fff;font-weight:700;cursor:pointer}
+.trocar{position:fixed;right:.6em;bottom:.6em;font:12px Poppins,system-ui;color:#8A7D72;background:rgba(27,21,18,.85);border:1px solid #3A302A;border-radius:.6em;padding:.35em .7em;cursor:pointer;opacity:0;transition:opacity .2s}
+body.edicao:hover .trocar{opacity:1}
+</style>
+</head>
+<body>
+<iframe id="painel" title="Pulso" allow="fullscreen"></iframe>
+<div class="escolha" id="escolha">
+  <img src="../logo-gt-mark.png" alt="">
+  <h1>Pulso: <em>qual interação este slide mostra?</em></h1>
+  <select id="lista"></select>
+  <button id="usar">Mostrar neste slide</button>
+</div>
+<button class="trocar" id="trocar" title="Escolher outra interação do Pulso">Trocar interação</button>
+<script>
+const $ = s => document.querySelector(s);
+const url = new URLSearchParams(location.search);
+let EVENTOS = {}, iniciado = false;
+function cfg() { try { return Office.context.document.settings; } catch (e) { return null; } }
+function mostrar(id) {
+  $("#escolha").classList.remove("on");
+  const alvo = `../?e=${encodeURIComponent(id)}&embed=1`;
+  if (!$("#painel").src.endsWith(alvo.slice(2))) $("#painel").src = alvo;
+}
+function escolher() {
+  const l = $("#lista"); l.innerHTML = "";
+  for (const [k, v] of Object.entries(EVENTOS)) { const o = document.createElement("option"); o.value = k; o.textContent = `${v.nome} · ${v.cliente}`; l.appendChild(o); }
+  $("#escolha").classList.add("on");
+}
+$("#usar").onclick = () => {
+  const id = $("#lista").value, s = cfg();
+  if (s) { s.set("evento", id); s.saveAsync(() => {}); }
+  mostrar(id);
+};
+$("#trocar").onclick = escolher;
+async function iniciar() {
+  if (iniciado) return; iniciado = true;
+  try { EVENTOS = await (await fetch("../eventos.json", {cache: "no-store"})).json(); } catch (e) { EVENTOS = {}; }
+  const s = cfg();
+  let id = url.get("e") || (s && s.get("evento"));
+  const ids = Object.keys(EVENTOS);
+  if (!id && ids.length === 1) { id = ids[0]; if (s) { s.set("evento", id); s.saveAsync(() => {}); } }
+  if (id) mostrar(id); else escolher();
+}
+function vista() {
+  try {
+    Office.context.document.getActiveViewAsync(r => document.body.classList.toggle("edicao", r.value === "edit"));
+    Office.context.document.addHandlerAsync(Office.EventType.ActiveViewChanged, e => document.body.classList.toggle("edicao", e.activeView === "edit"));
+  } catch (e) {}
+}
+if (window.Office && Office.onReady) Office.onReady(() => { vista(); iniciar(); });
+setTimeout(iniciar, 2500);
+</script>
+</body>
+</html>
