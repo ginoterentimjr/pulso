@@ -100,7 +100,7 @@ footer kbd{font-family:inherit;border:1px solid var(--rule);border-bottom-width:
   <div class="marca"><img src="logo-gt-mark.png" alt=""><div class="t"><b>GINO TERENTIM</b><span>RETHINKING LEARNING</span></div></div>
   <div class="sep"></div>
   <div class="titulo"><small><span class="vivo" id="vivo"><i></i>AO VIVO</span><span id="evento"></span></small><b id="tit"></b></div>
-  <div class="total"><b id="total">0</b><span>respostas</span></div>
+  <div class="total"><b id="total">0</b><span id="totalRot">respostas</span></div>
   <div class="qr" id="abrirQR" title="Mostrar o código em tela cheia (Q)"><div class="cod" id="qr1"></div><div><b>Aponte a câmera</b><span id="url1"></span></div></div>
 </header>
 <main id="grade"></main>
@@ -144,6 +144,7 @@ async function atualizar() {
     if (d.total !== ultimo) {
       if (ultimo >= 0 && d.total > ultimo) aviso(d.total - ultimo === 1 ? "+1 nova resposta" : `+${d.total - ultimo} novas respostas`);
       contar($("#total"), Math.max(0, ultimo), d.total);
+      $("#totalRot").textContent = d.total === 1 ? "resposta" : "respostas";
       R.desenhar(d, ultimo >= 0);
       ultimo = d.total;
       $("#pcont").textContent = d.total ? `${d.total} ${d.total === 1 ? "resposta" : "respostas"} até agora` : "";
