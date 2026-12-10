@@ -307,7 +307,7 @@ function acaoEstado() {
   var mapaIt = {}; its.forEach(function (i) { mapaIt[i.id] = i.evento; });
   rs.forEach(function (r) { var e = mapaIt[r.interacao]; if (e) { (pess[e] = pess[e] || {})[r.aparelho] = 1; } });
   return {
-    ok: true, versao: VERSAO, temChaveIA: !!props().getProperty('ANTHROPIC'), dono: Session.getEffectiveUser().getEmail(),
+    ok: true, versao: VERSAO, temChaveIA: !!props().getProperty('ANTHROPIC'), erroIA: props().getProperty('ERRO_IA') || '', dono: Session.getEffectiveUser().getEmail(),
     planilha: planilha().getUrl(), pastaRelatorios: pasta().getUrl(),
     eventos: evs.map(function (e) {
       var lista = (porEvento[e.id] || []).sort(function (a, b) { return (Number(a.ordem) || 0) - (Number(b.ordem) || 0); });
@@ -464,6 +464,8 @@ function resumoParaIA(ev, dados) {
 // ============================================================ relatório: texto pela IA
 var VETADAS = ['cruzar', 'cruzamento', 'mindset', 'zona de', 'ensaio', 'desperdício', 'desperdicio', 'autópsia', 'retardar', 'por cada', 'dono ', 'virar ', 'travar', 'puxar', 'botar', 'fatiar', 'chato'];
 
+function erroIA(m) { console.error('IA ' + m); props().setProperty('ERRO_IA', agora() + ' · ' + String(m).slice(0, 600)); }
+
 function textoIA(ev, dados) {
   var chave = props().getProperty('ANTHROPIC');
   if (!chave) return textoPadrao(ev, dados);
@@ -507,11 +509,11 @@ function textoIA(ev, dados) {
         headers: {'x-api-key': chave, 'anthropic-version': '2023-06-01'},
         payload: JSON.stringify({model: modelo, max_tokens: 6000, system: sistema, messages: [{role: 'user', content: pedido}]})
       });
-      if (resp.getResponseCode() !== 200) { console.error('IA ' + resp.getResponseCode() + ' ' + resp.getContentText().slice(0, 300)); continue; }
+      if (resp.getResponseCode() !== 200) { erroIA(modelo + ' ' + resp.getResponseCode() + ' ' + resp.getContentText().slice(0, 300)); continue; }
       var corpo = JSON.parse(resp.getContentText()), txt = (corpo.content || []).map(function (c) { return c.text || ''; }).join('');
       var j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
       return completar(titulos(limpar(j), ev), textoPadrao(ev, dados));
-    } catch (x) { console.error('IA ' + x); }
+    } catch (x) { erroIA(modelo + ' ' + x + (x && x.stack ? ' ' + String(x.stack).slice(0, 300) : '')); }
   }
   return textoPadrao(ev, dados);
 }
