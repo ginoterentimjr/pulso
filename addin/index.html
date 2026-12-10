@@ -66,6 +66,19 @@ function vista() {
     Office.context.document.addHandlerAsync(Office.EventType.ActiveViewChanged, e => document.body.classList.toggle("edicao", e.activeView === "edit"));
   } catch (e) {}
 }
+// Passador de slides e teclado: depois de um clique no painel, o foco fica no suplemento;
+// as teclas de avançar e voltar seguem para o PowerPoint.
+const AVANCA = ["ArrowRight", "ArrowDown", "PageDown", " ", "Enter", "n", "N"], VOLTA = ["ArrowLeft", "ArrowUp", "PageUp", "Backspace", "p", "P"];
+function navegar(d) { try { Office.context.document.goToByIdAsync(d > 0 ? Office.Index.Next : Office.Index.Previous, Office.GoToType.Index, () => {}); } catch (e) {} }
+function teclas(doc) {
+  if (!doc || doc.__pulsoTeclas) return; doc.__pulsoTeclas = true;
+  doc.addEventListener("keydown", e => {
+    if (AVANCA.includes(e.key)) { e.preventDefault(); e.stopPropagation(); navegar(1); }
+    else if (VOLTA.includes(e.key)) { e.preventDefault(); e.stopPropagation(); navegar(-1); }
+  }, true);
+}
+teclas(document);
+$("#painel").addEventListener("load", () => { try { teclas($("#painel").contentDocument); } catch (e) {} });
 if (window.Office && Office.onReady) Office.onReady(() => { vista(); iniciar(); });
 setTimeout(iniciar, 2500);
 </script>

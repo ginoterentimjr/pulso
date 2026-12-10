@@ -83,7 +83,22 @@ footer kbd{font-family:inherit;border:1px solid var(--rule);border-bottom-width:
 .palco .topo b{display:block;font-size:.95em;letter-spacing:.12em}
 .palco .topo span.r{display:block;font-size:.75em;letter-spacing:.28em;color:var(--gold)}
 .palco .topo .vivo{margin-left:auto;font-size:.9em}
-.palco{position:fixed;inset:0;background:radial-gradient(70% 90% at 80% 10%,rgba(229,102,44,.25),transparent 60%),var(--dark);color:var(--creme);display:none;align-items:center;justify-content:center;gap:5em;z-index:30;padding:3em}
+.palco{position:fixed;inset:0;background:transparent;color:var(--creme);display:none;align-items:center;justify-content:center;gap:5em;z-index:30;padding:3em;cursor:pointer}
+.palco .fundo{position:absolute;inset:0;z-index:-1;background:radial-gradient(70% 90% at 80% 10%,rgba(229,102,44,.25),transparent 60%),var(--dark);transition:opacity .7s ease}
+.palco .txt,.palco .topo{transition:opacity .35s ease}
+.palco.entra .fundo{animation:pFundo .6s ease both}
+.palco.entra .q{animation:pQr .95s cubic-bezier(.2,.85,.25,1) both}
+.palco.entra .txt{animation:pTxt .9s .18s cubic-bezier(.2,.85,.25,1) both}
+.palco.entra .topo{animation:pFundo .8s .1s ease both}
+@keyframes pFundo{from{opacity:0}to{opacity:1}}
+@keyframes pQr{0%{opacity:0;transform:scale(.45) rotate(-6deg)}60%{opacity:1;transform:scale(1.04) rotate(.6deg)}100%{opacity:1;transform:none}}
+@keyframes pTxt{from{opacity:0;transform:translateY(1.4em)}to{opacity:1;transform:none}}
+.palco.sai{pointer-events:none}
+.palco.sai .fundo,.palco.sai .txt,.palco.sai .topo{opacity:0}
+.palco .q{transition:transform .85s cubic-bezier(.65,0,.35,1),box-shadow .85s ease;box-shadow:0 2em 5em rgba(0,0,0,.45)}
+.palco.sai .q{box-shadow:none}
+.qr.pousa{animation:pousa 1.1s ease-out}
+@keyframes pousa{0%{box-shadow:0 0 0 0 rgba(229,102,44,.9)}100%{box-shadow:0 0 0 1.4em rgba(229,102,44,0)}}
 .palco.on{display:flex}
 .palco .q{background:#fff;border-radius:1.4em;padding:1.2em;width:min(42vh,34vw);height:min(42vh,34vw)}
 .palco .q svg{width:100%;height:100%}
@@ -106,7 +121,7 @@ footer kbd{font-family:inherit;border:1px solid var(--rule);border-bottom-width:
 <main id="grade"></main>
 <footer><span id="rodape"></span><div class="dir"><span id="hora">Conectando…</span><span class="teclas"><kbd>F</kbd> tela cheia · <kbd>Q</kbd> código</span></div></footer>
 <div class="toast" id="toast"></div>
-<div class="palco" id="palco"><div class="topo"><img src="logo-gt-mark.png" alt=""><div><b>GINO TERENTIM</b><span class="r">RETHINKING LEARNING</span></div><span class="vivo"><i></i>AO VIVO</span></div><div class="q" id="qr2"></div><div><small id="pevento"></small><h1 id="ptit"></h1><p id="psub"></p><div class="url" id="url2"></div><div class="cont" id="pcont"></div></div></div>
+<div class="palco" id="palco"><div class="fundo"></div><div class="topo"><img src="logo-gt-mark.png" alt=""><div><b>GINO TERENTIM</b><span class="r">RETHINKING LEARNING</span></div><span class="vivo"><i></i>AO VIVO</span></div><div class="q" id="qr2"></div><div class="txt"><small id="pevento"></small><h1 id="ptit"></h1><p id="psub"></p><div class="url" id="url2"></div><div class="cont" id="pcont"></div></div></div>
 <script>const PADRAO = "connectere";
 const EVENTOS = {
  "connectere": {
@@ -284,7 +299,22 @@ function contar(el, de, ate) {
   requestAnimationFrame(passo);
 }
 function aviso(txt) { const t = $("#toast"); t.textContent = txt; t.classList.add("on"); clearTimeout(aviso.h); aviso.h = setTimeout(() => t.classList.remove("on"), 2600); }
-function palco(on) { $("#palco").classList.toggle("on", on); }
+function palco(on) {
+  const pal = $("#palco"), q = $("#qr2");
+  if (on) { q.style.transform = ""; pal.classList.remove("sai", "entra"); pal.classList.add("on"); void pal.offsetWidth; pal.classList.add("entra"); return; }
+  if (!pal.classList.contains("on") || pal.classList.contains("sai")) return;
+  const a = q.getBoundingClientRect(), b = $("#qr1").getBoundingClientRect();
+  q.style.transform = "none"; pal.classList.remove("entra"); void q.offsetWidth;
+  pal.classList.add("sai");
+  if (a.width && b.width) {
+    const s = b.width / a.width, dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2);
+    requestAnimationFrame(() => requestAnimationFrame(() => { q.style.transform = `translate(${dx}px, ${dy}px) scale(${s})`; }));
+  }
+  setTimeout(() => {
+    pal.classList.remove("on", "sai"); q.style.transform = "";
+    const c = $("#abrirQR"); c.classList.remove("pousa"); void c.offsetWidth; c.classList.add("pousa");
+  }, 880);
+}
 async function atualizar() {
   if (emCurso) return; emCurso = true;
   const ctl = new AbortController(), h = setTimeout(() => ctl.abort(), 12000);
@@ -299,7 +329,6 @@ async function atualizar() {
       R.desenhar(d, ultimo >= 0);
       ultimo = d.total;
       $("#pcont").textContent = d.total ? `${d.total} ${d.total === 1 ? "resposta" : "respostas"} até agora` : "";
-      if (qrManual === null) palco(d.total === 0);
     }
     $("#hora").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR");
   } catch (e) {
@@ -309,11 +338,12 @@ async function atualizar() {
 document.addEventListener("keydown", e => {
   const k = e.key.toLowerCase();
   if (k === "f") { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
-  if (k === "q") { qrManual = !$("#palco").classList.contains("on"); palco(qrManual); }
-  if (k === "escape") { qrManual = false; palco(false); }
+  if (k === "q") palco(!$("#palco").classList.contains("on"));
+  if (k === "escape") palco(false);
 });
-$("#abrirQR").onclick = () => { qrManual = true; palco(true); };
-$("#palco").onclick = () => { qrManual = false; palco(false); };
+$("#abrirQR").onclick = () => palco(true);
+$("#palco").onclick = () => palco(false);
+palco(true);
 if (!EMBED && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 atualizar(); setInterval(() => { if (EMBED || !document.hidden) atualizar(); }, EV.intervalo || 4000);
 </script>
