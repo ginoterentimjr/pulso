@@ -370,7 +370,7 @@ async function atualizar() {
       ultimo = d.total;
       $("#pcont").textContent = d.total ? `${d.total} ${d.total === 1 ? "resposta" : "respostas"} até agora` : "";
     }
-    $("#hora").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR");
+    $("#hora").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR") + (EMBED ? ` · v3 ${innerWidth}x${innerHeight} e${ESC.toFixed(2)} f${getComputedStyle(document.body).fontSize} r${devicePixelRatio}` : "");
   } catch (e) {
     falhas++; if (falhas > 1) { $("#vivo").classList.add("off"); $("#hora").textContent = "Reconectando…"; }
   } finally { clearTimeout(h); emCurso = false; }
