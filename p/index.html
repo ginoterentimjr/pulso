@@ -168,11 +168,13 @@ function escala(d) {
   const max = Math.max(1, ...d.dist);
   el.querySelectorAll(".col").forEach((c, i) => { c.querySelector(".c").style.height = (d.dist[i] / max * 78) + "%"; c.querySelector("b").textContent = d.dist[i] || ""; c.querySelector(".c").style.background = CFG.tipo === "escala10" ? (i <= 6 ? "#B04A1C" : i <= 8 ? "#C9A24D" : "#5E7D52") : "var(--orange)"; });
 }
-// A pergunta aparece inteira: a fonte diminui até caber em até três linhas.
+// A pergunta aparece inteira: até duas linhas reduzindo a fonte com moderação; se ainda não couber, até três linhas.
 function caberTitulo() {
   const h = $("#pergunta"); if (!h) return;
   let fs = 1.75; h.style.fontSize = fs + "em";
-  while (h.scrollHeight > h.clientHeight + 1 && fs > 0.9) { fs -= 0.05; h.style.fontSize = fs.toFixed(2) + "em"; }
+  const linhas = () => h.scrollHeight / (parseFloat(getComputedStyle(h).fontSize) * 1.15);
+  while (linhas() > 2.2 && fs > 1.3) { fs -= 0.05; h.style.fontSize = fs.toFixed(2) + "em"; }
+  while (linhas() > 3.2 && fs > 0.95) { fs -= 0.05; h.style.fontSize = fs.toFixed(2) + "em"; }
 }
 function nuvem(lista) {
   const el = $("#dados");
@@ -250,7 +252,7 @@ $("#palco").onclick = () => palco(false);
     document.title = "Pulso · " + CFG.titulo;
     $("#evento").textContent = CFG.titulo; $("#pevento").textContent = CFG.titulo;
     $("#pergunta").textContent = CFG.pergunta; $("#ppergunta").textContent = CFG.pergunta;
-    caberTitulo(); addEventListener("resize", caberTitulo);
+    caberTitulo(); addEventListener("resize", caberTitulo); if (document.fonts) document.fonts.ready.then(caberTitulo);
     const link = linkParticipante(ID);
     $("#qr1").innerHTML = qrSvg(link); $("#qr2").innerHTML = qrSvg(link);
     $("#url1").textContent = linkCurto(ID); $("#url2").textContent = linkCurto(ID);
