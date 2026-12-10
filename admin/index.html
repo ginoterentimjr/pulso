@@ -179,13 +179,17 @@ function cartaoIt(i, k, n) {
     <button data-a="editar">Editar</button><button data-a="painel">Abrir painel</button><button data-a="dup">Duplicar</button><button data-a="res" class="perigo">Resetar</button><button data-a="exc" class="perigo">Excluir</button>
   </div></div><div class="edicaoIt"></div></div>`;
 }
+const EXTREMOS = {escala5: ["Discordo totalmente", "Concordo totalmente"], escala10: ["Nada provável", "Muito provável"]};
 function formIt(i) {
   i = i || {tipo: "multipla", pergunta: "", titulo: "", opcoes: []};
+  const esc_ = i.tipo === "escala5" || i.tipo === "escala10", ext = esc_ && i.opcoes.length >= 2 ? i.opcoes : (EXTREMOS[i.tipo] || EXTREMOS.escala5);
   return `<div class="edit"><div class="grid">
     <div class="full"><label>Pergunta</label><input class="i_perg" value="${esc(i.pergunta)}" maxlength="300"></div>
     <div><label>Título curto <small>aparece no painel e no relatório</small></label><input class="i_tit" value="${esc(i.titulo || "")}" maxlength="120"></div>
     <div><label>Tipo</label><select class="i_tipo">${Object.entries(TIPOS).map(([k, v]) => `<option value="${k}" ${k === i.tipo ? "selected" : ""}>${v}</option>`).join("")}</select></div>
-    <div class="full"><label>Opções <small>uma por linha; nas escalas, os dois extremos (opcional); vazio para nuvem e pergunta aberta</small></label><textarea class="i_op">${esc(i.opcoes.join("\n"))}</textarea></div>
+    <div class="full b_op"><label>Opções <small>uma por linha</small></label><textarea class="i_op">${esc(esc_ ? "" : i.opcoes.join("\n"))}</textarea></div>
+    <div class="b_ext"><label>Rótulo do menor valor <small>aparece sob a escala, no celular, no painel e no relatório</small></label><input class="i_ext0" value="${esc(ext[0])}" maxlength="60"></div>
+    <div class="b_ext"><label>Rótulo do maior valor</label><input class="i_ext1" value="${esc(ext[1])}" maxlength="60"></div>
   </div><div class="barra"><button class="pri i_salvar">Salvar interação</button><button class="i_cancelar">Cancelar</button></div></div>`;
 }
 async function acao(corpo, msg, recarregar = true) {
@@ -233,8 +237,22 @@ function ligar(e) {
 }
 function formEventos(box, base) {
   box.querySelector(".i_cancelar").onclick = () => box.innerHTML = "";
+  const sel = box.querySelector(".i_tipo"), e0 = box.querySelector(".i_ext0"), e1 = box.querySelector(".i_ext1");
+  let anterior = sel.value;
+  const mostrar = () => {
+    const t = sel.value, ehEscala = t === "escala5" || t === "escala10";
+    box.querySelectorAll(".b_ext").forEach(b => b.style.display = ehEscala ? "" : "none");
+    box.querySelector(".b_op").style.display = ["nuvem", "aberta"].includes(t) || ehEscala ? "none" : "";
+    // Ao trocar de escala, os rótulos padrão acompanham; rótulos escritos por você ficam.
+    if (ehEscala && EXTREMOS[anterior] && e0.value === EXTREMOS[anterior][0] && e1.value === EXTREMOS[anterior][1]) { e0.value = EXTREMOS[t][0]; e1.value = EXTREMOS[t][1]; }
+    anterior = t;
+  };
+  sel.onchange = mostrar; mostrar();
   box.querySelector(".i_salvar").onclick = () => {
-    const tipo = box.querySelector(".i_tipo").value, op = box.querySelector(".i_op").value.split("\n").map(s => s.trim()).filter(Boolean);
+    const tipo = sel.value, ehEscala = tipo === "escala5" || tipo === "escala10";
+    let op = box.querySelector(".i_op").value.split("\n").map(s => s.trim()).filter(Boolean);
+    if (ehEscala) { op = [e0.value.trim(), e1.value.trim()]; if (!op[0] || !op[1]) return toast("Escreva os rótulos dos dois extremos da escala."); }
+    if (["nuvem", "aberta"].includes(tipo)) op = [];
     if (!box.querySelector(".i_perg").value.trim()) return toast("Escreva a pergunta.");
     if (["multipla", "varias", "ranking"].includes(tipo) && op.length < 2) return toast("Esse tipo precisa de pelo menos duas opções.");
     acao({acao: "salvar_interacao", interacao: Object.assign({}, base, {pergunta: box.querySelector(".i_perg").value, titulo: box.querySelector(".i_tit").value, tipo, opcoes: op})}, "Interação salva.");

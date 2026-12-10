@@ -727,17 +727,32 @@ function colunas(p, d, tipo, extremos, tom, y) {
   return y + hmax + 50;
 }
 function nuvemSlides(p, palavras, tom, y) {
-  var top = palavras.slice(0, 22), max = top.length ? top[0][1] : 1, min = top.length ? top[top.length - 1][1] : 1;
-  var x = M, linhaH = 0, larg = W - 2 * M, y0 = y, cores = [tom, COR.laranja, COR.tinta, claro(tom, 0.2)];
+  // Todas as palavras aparecem: sem repetição ficam no tamanho intermediário, e o conjunto diminui até caber no espaço.
+  var top = palavras.slice(0, 30), max = top.length ? top[0][1] : 1, min = top.length ? top[top.length - 1][1] : 1;
+  var larg = W - 2 * M, y0 = y, ALT = 320, cores = [tom, COR.laranja, COR.tinta, claro(tom, 0.2)];
+  var medidas = function (esc) {
+    return top.map(function (pw) {
+      var k = max === min ? 0.35 : (pw[1] - min) / (max - min), t = Math.max(9, (12 + 20 * Math.sqrt(k)) * esc);
+      return {t: t, w: largura(pw[0], t, true) + 22 * esc, h: t * 1.6 + 8 * esc};
+    });
+  };
+  var arranjo = function (ms) {
+    var x = M, yy = y0, lh = 0, pos = [];
+    for (var i = 0; i < ms.length; i++) {
+      if (x + ms[i].w > M + larg) { x = M; yy += lh + 8; lh = 0; }
+      pos.push({x: x, y: yy}); x += ms[i].w + 8; lh = Math.max(lh, ms[i].h);
+    }
+    return {pos: pos, fim: yy + lh};
+  };
+  var esc = 1, ms = medidas(esc), ar = arranjo(ms);
+  while (ar.fim - y0 > ALT && esc > 0.45) { esc -= 0.05; ms = medidas(esc); ar = arranjo(ms); }
   top.forEach(function (pw, i) {
-    var k = max === min ? 1 : (pw[1] - min) / (max - min), t = 12 + 20 * Math.sqrt(k), w = largura(pw[0], t, true) + 22, h = t * 1.6 + 8;
-    if (x + w > M + larg) { x = M; y += linhaH + 8; linhaH = 0; }
-    if (y + h > y0 + 250) return;
-    p.forma(x, y, w, h, claro(cores[i % 4] === COR.tinta ? '#8A7D72' : cores[i % 4], 0.86), {forma: 'ROUND_RECTANGLE'});
-    p.texto(x, y + (h - t * 1.3) / 2, w, t * 1.3, [[pw[0], {t: t, neg: true, cor: cores[i % 4]}]], {al: 'CENTER', ls: 100});
-    x += w + 8; linhaH = Math.max(linhaH, h);
+    var m = ms[i], q = ar.pos[i];
+    if (q.y + m.h > y0 + ALT + 40) return;
+    p.forma(q.x, q.y, m.w, m.h, claro(cores[i % 4] === COR.tinta ? '#8A7D72' : cores[i % 4], 0.86), {forma: 'ROUND_RECTANGLE'});
+    p.texto(q.x, q.y + (m.h - m.t * 1.3) / 2, m.w, m.t * 1.3, [[pw[0], {t: m.t, neg: true, cor: cores[i % 4]}]], {al: 'CENTER', ls: 100});
   });
-  return y + linhaH + 14;
+  return Math.min(ar.fim, y0 + ALT + 40) + 14;
 }
 function citacoes(p, lista, tom, y, limiteY) {
   var w = (W - 2 * M - 12) / 2, col = 0, ys = [y, y];

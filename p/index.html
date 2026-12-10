@@ -25,7 +25,7 @@ header{flex:none;background:var(--dark) url(../img/cabecalho.jpg) center/cover;c
 .vivo i{width:.5em;height:.5em;border-radius:50%;background:var(--orange);animation:pulsa 1.6s infinite}
 .vivo.off i{background:#8A7D72;animation:none}
 @keyframes pulsa{0%{box-shadow:0 0 0 0 rgba(229,102,44,.8)}100%{box-shadow:0 0 0 .7em rgba(229,102,44,0)}}
-.tit h1{margin:.25em 0 0;font-size:1.75em;line-height:1.15;font-weight:700;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tit h1{margin:.25em 0 0;font-size:1.75em;line-height:1.15;font-weight:700;overflow:hidden;max-height:3.45em}
 .total{text-align:center}
 .total b{display:block;font-size:3em;line-height:1}
 .total span{font-size:.66em;letter-spacing:.22em;text-transform:uppercase;color:#E8DCCD}
@@ -168,29 +168,42 @@ function escala(d) {
   const max = Math.max(1, ...d.dist);
   el.querySelectorAll(".col").forEach((c, i) => { c.querySelector(".c").style.height = (d.dist[i] / max * 78) + "%"; c.querySelector("b").textContent = d.dist[i] || ""; c.querySelector(".c").style.background = CFG.tipo === "escala10" ? (i <= 6 ? "#B04A1C" : i <= 8 ? "#C9A24D" : "#5E7D52") : "var(--orange)"; });
 }
+// A pergunta aparece inteira: a fonte diminui até caber em até três linhas.
+function caberTitulo() {
+  const h = $("#pergunta"); if (!h) return;
+  let fs = 1.75; h.style.fontSize = fs + "em";
+  while (h.scrollHeight > h.clientHeight + 1 && fs > 0.9) { fs -= 0.05; h.style.fontSize = fs.toFixed(2) + "em"; }
+}
 function nuvem(lista) {
   const el = $("#dados");
   if (!el.querySelector(".nuvem")) el.innerHTML = '<div class="nuvem"></div>';
   const box = el.querySelector(".nuvem"), W = box.clientWidth, H = box.clientHeight;
   const top = lista.slice(0, 50), max = Math.max(1, ...top.map(x => x[1])), min = Math.min(...top.map(x => x[1]));
-  const medir = document.createElement("canvas").getContext("2d");
-  const postos = [], base = Math.min(W, H);
-  const html = [];
-  top.forEach(([p, n], i) => {
-    const k = max === min ? 1 : (n - min) / (max - min);
-    let fs = base * (0.045 + 0.13 * Math.sqrt(k));
-    medir.font = `700 ${fs}px Poppins`;
-    let w = medir.measureText(p).width + fs * 0.3, h = fs * 1.05, x = W / 2, y = H / 2, ok = false;
-    for (let t = 0; t < 900 && !ok; t++) {
-      const a = t * 0.35, r = 4 + t * 1.6 * (base / 600);
-      x = W / 2 + r * Math.cos(a) * 1.5; y = H / 2 + r * Math.sin(a);
-      if (x - w / 2 < 0 || x + w / 2 > W || y - h / 2 < 0 || y + h / 2 > H) continue;
-      ok = !postos.some(q => Math.abs(q.x - x) < (q.w + w) / 2 && Math.abs(q.y - y) < (q.h + h) / 2);
+  const medir = document.createElement("canvas").getContext("2d"), base = Math.min(W, H);
+  // Sem repetição, todas as palavras ficam no tamanho intermediário; se alguma não couber, a nuvem inteira diminui.
+  const montar = (escala, parcial) => {
+    const postos = [], html = [];
+    for (let i = 0; i < top.length; i++) {
+      const [p, n] = top[i], k = max === min ? 0.35 : (n - min) / (max - min);
+      const fs = base * (0.045 + 0.13 * Math.sqrt(k)) * escala;
+      medir.font = `700 ${fs}px Poppins`;
+      const w = medir.measureText(p).width + fs * 0.3, h = fs * 1.05;
+      let x = W / 2, y = H / 2, ok = false;
+      for (let t = 0; t < 1400 && !ok; t++) {
+        const a = t * 0.35, r = 4 + t * 1.2 * (base / 600);
+        x = W / 2 + r * Math.cos(a) * 1.5; y = H / 2 + r * Math.sin(a);
+        if (x - w / 2 < 0 || x + w / 2 > W || y - h / 2 < 0 || y + h / 2 > H) continue;
+        ok = !postos.some(q => Math.abs(q.x - x) < (q.w + w) / 2 && Math.abs(q.y - y) < (q.h + h) / 2);
+      }
+      if (!ok) { if (parcial) continue; return null; }
+      postos.push({x, y, w, h});
+      html.push(`<span style="left:${x}px;top:${y}px;font-size:${fs}px;color:${PULSO.cores[i % PULSO.cores.length]};animation-delay:${Math.min(i * 40, 800)}ms">${esc(p)}</span>`);
     }
-    if (!ok) return;
-    postos.push({x, y, w, h});
-    html.push(`<span style="left:${x}px;top:${y}px;font-size:${fs}px;color:${PULSO.cores[i % PULSO.cores.length]};animation-delay:${Math.min(i * 40, 800)}ms">${esc(p)}</span>`);
-  });
+    return html;
+  };
+  let html = null;
+  for (let escala = 1; !html && escala >= 0.3; escala -= 0.07) html = montar(escala);
+  html = html || montar(0.3, true);
   box.innerHTML = html.join("");
 }
 function mural(notas) {
@@ -237,6 +250,7 @@ $("#palco").onclick = () => palco(false);
     document.title = "Pulso · " + CFG.titulo;
     $("#evento").textContent = CFG.titulo; $("#pevento").textContent = CFG.titulo;
     $("#pergunta").textContent = CFG.pergunta; $("#ppergunta").textContent = CFG.pergunta;
+    caberTitulo(); addEventListener("resize", caberTitulo);
     const link = linkParticipante(ID);
     $("#qr1").innerHTML = qrSvg(link); $("#qr2").innerHTML = qrSvg(link);
     $("#url1").textContent = linkCurto(ID); $("#url2").textContent = linkCurto(ID);
