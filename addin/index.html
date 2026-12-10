@@ -37,7 +37,7 @@ let EVENTOS = {}, iniciado = false;
 function cfg() { try { return Office.context.document.settings; } catch (e) { return null; } }
 function mostrar(id) {
   $("#escolha").classList.remove("on");
-  const alvo = `../?e=${encodeURIComponent(id)}&embed=1`;
+  const alvo = `../?e=${encodeURIComponent(id)}&embed=1&v=${Date.now()}`;
   if (!$("#painel").src.endsWith(alvo.slice(2))) $("#painel").src = alvo;
 }
 function escolher() {
