@@ -755,9 +755,29 @@ function citacoes(p, lista, tom, y, limiteY) {
 
 var BANNERS = ['b1.jpg', 'b2.jpg', 'b3.jpg', 'b4.jpg', 'b5.jpg', 'b6.jpg', 'b7.jpg', 'b8.jpg'];
 
+// Modelo A4 em pé (595 x 842 pt): convertido uma vez a partir do .pptx publicado e guardado na pasta.
+function modeloA4() {
+  var p = props(), id = p.getProperty('MODELO');
+  if (id) { try { if (!DriveApp.getFileById(id).isTrashed()) return id; } catch (x) {} }
+  var blob = UrlFetchApp.fetch(IMG + 'modelo-a4.pptx').getBlob();
+  var meta = {name: 'Pulso · modelo A4 (não excluir)', mimeType: 'application/vnd.google-apps.presentation', parents: [pasta().getId()]};
+  var limite = 'pulso' + Date.now(), crlf = '\r\n';
+  var corpo = Utilities.newBlob('--' + limite + crlf + 'Content-Type: application/json; charset=UTF-8' + crlf + crlf + JSON.stringify(meta) + crlf +
+    '--' + limite + crlf + 'Content-Type: application/vnd.openxmlformats-officedocument.presentationml.presentation' + crlf + crlf).getBytes()
+    .concat(blob.getBytes()).concat(Utilities.newBlob(crlf + '--' + limite + '--').getBytes());
+  var r = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+    method: 'post', contentType: 'multipart/related; boundary=' + limite, payload: corpo,
+    headers: {Authorization: 'Bearer ' + ScriptApp.getOAuthToken()}, muteHttpExceptions: true});
+  if (r.getResponseCode() >= 300) throw new Error('modelo A4: ' + r.getContentText().slice(0, 200));
+  id = JSON.parse(r.getContentText()).id; p.setProperty('MODELO', id);
+  return id;
+}
+
 function montarApresentacao(ev, dados, tx) {
   var nomeArq = 'Relatório Pulso · ' + ev.nome + ' · ' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd HH.mm');
-  var pres = Slides.Presentations.create({title: nomeArq, pageSize: {width: {magnitude: W, unit: 'PT'}, height: {magnitude: H, unit: 'PT'}}});
+  // O Slides ignora o tamanho de página na criação; a cópia de um modelo A4 em pé garante o formato.
+  var copia = DriveApp.getFileById(modeloA4()).makeCopy(nomeArq, pasta());
+  var pres = Slides.Presentations.get(copia.getId());
   var inicial = (pres.slides || []).map(function (s) { return s.objectId; });
   var paginas = [], num = 1;
 
@@ -897,7 +917,6 @@ function montarApresentacao(ev, dados, tx) {
     });
     inicial.forEach(function (id) { try { Slides.Presentations.batchUpdate({requests: [{deleteObject: {objectId: id}}]}, pres.presentationId); } catch (z) {} });
   }
-  var arq = DriveApp.getFileById(pres.presentationId); arq.moveTo(pasta());
   return {id: pres.presentationId, nome: nomeArq, url: 'https://docs.google.com/presentation/d/' + pres.presentationId + '/edit'};
 }
 
