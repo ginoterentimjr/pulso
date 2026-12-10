@@ -729,7 +729,7 @@ function colunas(p, d, tipo, extremos, tom, y) {
 function nuvemSlides(p, palavras, tom, y) {
   // Todas as palavras aparecem: sem repetição ficam no tamanho intermediário, e o conjunto diminui até caber no espaço.
   var top = palavras.slice(0, 30), max = top.length ? top[0][1] : 1, min = top.length ? top[top.length - 1][1] : 1;
-  var larg = W - 2 * M, y0 = y, ALT = 320, cores = [tom, COR.laranja, COR.tinta, claro(tom, 0.2)];
+  var larg = W - 2 * M, y0 = y, ALT = Math.max(170, Math.min(320, H - 240 - y)), cores = [tom, COR.laranja, COR.tinta, claro(tom, 0.2)];
   var medidas = function (esc) {
     return top.map(function (pw) {
       var k = max === min ? 0.35 : (pw[1] - min) / (max - min), t = Math.max(9, (12 + 20 * Math.sqrt(k)) * esc);
