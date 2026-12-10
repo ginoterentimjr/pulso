@@ -69,6 +69,17 @@ svg.fig{width:100%;flex:1;min-height:0}
 .nv .tr{display:block;height:.75em;background:#F1E7DC;border-radius:.4em;overflow:hidden;margin-top:.3em}
 .nv .tr i{display:block;height:100%;transition:width .9s cubic-bezier(.2,.8,.2,1)}
 .nv .num{text-align:right;font-weight:700;color:var(--ink);font-size:1.3em;font-variant-numeric:tabular-nums}
+.niveis.sete{gap:.34em}
+.n7{display:grid;grid-template-columns:1.75em minmax(7em,14.5em) 1fr 1.8em;gap:.6em;align-items:center;font-size:.96em;line-height:1.15;color:var(--ink)}
+.n7 .d{width:1.75em;height:1.75em;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:.92em}
+.n7 .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n7 .tr{height:.95em;background:#F1E7DC;border-radius:.5em;overflow:hidden}
+.n7 .tr i{display:block;height:100%;border-radius:.5em;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.n7 b{text-align:right;font-variant-numeric:tabular-nums}
+.n7.top .t{font-weight:700}
+.n7.top .d{box-shadow:0 0 0 .2em rgba(229,102,44,.3)}
+.niveis .grp{display:flex;gap:1em;font-size:.72em;color:var(--muted);margin-top:.35em;flex-wrap:wrap}
+.niveis .grp i{display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:.35em;vertical-align:-.05em}
 .vazio{color:var(--muted);font-size:.95em;text-align:center;margin:auto;line-height:1.4}
 /* ---------- rodapé ---------- */
 footer{display:flex;align-items:center;gap:1.4em;font-size:.74em;color:var(--muted);padding:0 1.8em .8em}
@@ -185,6 +196,15 @@ EVENTOS.connectere.dados = {
     apoia: {nome: "A IA apoia, a pessoa decide", sub: "pontos 2 a 5: a IA dá forma, questiona, aprimora ou propõe opções", icone: "users"},
     executa: {nome: "A IA executa, a pessoa supervisiona", sub: "pontos 6 e 7: com aprovação ou dentro de limites claros", icone: "sparkles"}
   },
+  niveis7: [
+    {n: 1, g: "faz", nome: "A pessoa executa", txt: "A IA fica fora da tarefa."},
+    {n: 2, g: "apoia", nome: "A IA dá forma", txt: "A pessoa decide; a IA redige."},
+    {n: 3, g: "apoia", nome: "A IA questiona", txt: "A pessoa formula; a IA aponta riscos."},
+    {n: 4, g: "apoia", nome: "A IA aprimora", txt: "A pessoa rascunha; a IA propõe ajustes."},
+    {n: 5, g: "apoia", nome: "A IA propõe opções", txt: "A IA gera; a pessoa escolhe."},
+    {n: 6, g: "executa", nome: "A IA executa com aprovação", txt: "Nada vale sem a aprovação da pessoa."},
+    {n: 7, g: "executa", nome: "A IA atua com limites", txt: "Limites claros; conferência por amostragem."}
+  ],
   criterios: ["a tarefa exigir menos tempo", "houver menos retrabalho", "a resposta chegar mais rápido a quem precisa", "o resultado tiver menos erros", "sobrar tempo para o que exige conhecimento"],
   conferencias: [
     {icone: "badge-check", nome: "Testar com resposta conhecida", txt: "Comparar com um resultado que você já conhece."},
@@ -204,7 +224,7 @@ RENDER["mapa-ia"] = (() => {
     ["doms", "Domínios de uso", "Que tipo de tarefa a IA pode apoiar", '<div class="barras" id="q_doms"></div>'],
     ["tri", "“Nesta tarefa, o que mais pesa?”", "Todas as respostas no triângulo", '<svg class="fig" id="q_tri" viewBox="0 0 340 304"></svg>'],
     ["quad", "Frequência e efeito de um erro", "A carteira de usos imediatos", '<svg class="fig" id="q_quad" viewBox="0 0 420 240"></svg><div class="legenda">Em laranja, os usos imediatos: tarefas diárias com erro pequeno e fácil de corrigir. Em ocre, os usos com revisão.</div>'],
-    ["niveis", "Nível de delegação", "Quanto a IA assume", '<div class="niveis" id="q_niveis"></div>']
+    ["niveis", "Nível de delegação", "O nível mais escolhido", '<div class="niveis" id="q_niveis"></div>']
   ];
   const TOM = {areas: "#2F6B6F", desps: "#E5662C", doms: "#4E6E8E", tri: "#B5781E", quad: "#B04A1C", niveis: "#7A4E6D"};
   const ICO = window.ICONES_PULSO || {};
@@ -244,9 +264,21 @@ RENDER["mapa-ia"] = (() => {
     ["Mensal", "Semanal", "Diária", "Várias/dia"].forEach((t, f) => { s += `<text x="${L + f * cw + cw / 2}" y="${T + H + 24}" text-anchor="middle" font-size="15" font-weight="700" fill="#2A211C">${t}</text>`; });
     $("#q_quad").innerHTML = s;
   }
+  const N7 = [["A pessoa executa", "#2A211C"], ["A IA dá forma", "#B5781E"], ["A IA questiona", "#B5781E"], ["A IA aprimora", "#B5781E"], ["A IA propõe opções", "#B5781E"], ["A IA executa com aprovação", "#E5662C"], ["A IA atua com limites", "#E5662C"]];
+  function sete(v) {
+    const el = $("#q_niveis"), max = Math.max(1, ...v), top = Math.max(...v);
+    if (!el.classList.contains("sete")) {
+      el.classList.add("sete");
+      el.innerHTML = N7.map(([t, c], k) => `<div class="n7" data-k="${k}"><span class="d" style="background:${c}">${k + 1}</span><span class="t">${t}</span><span class="tr"><i style="width:0;background:${c}"></i></span><b>0</b></div>`).join("") +
+        '<div class="grp"><span><i style="background:#2A211C"></i>A pessoa faz</span><span><i style="background:#B5781E"></i>A IA apoia, a pessoa decide</span><span><i style="background:#E5662C"></i>A IA executa, a pessoa supervisiona</span></div>';
+      void el.offsetWidth;
+    }
+    [...el.querySelectorAll(".n7")].forEach((r, k) => { r.querySelector("i").style.width = (v[k] / max * 100) + "%"; r.querySelector("b").textContent = v[k]; r.classList.toggle("top", top > 0 && v[k] === top); });
+  }
   function niveis(n) {
     const itens = [["executa", "#E5662C", "6 e 7 · A IA executa, a pessoa supervisiona"], ["apoia", "#B5781E", "2 a 5 · A IA apoia, a pessoa decide"], ["faz", "#2A211C", "1 · A pessoa faz"]];
     const tot = Math.max(1, itens.reduce((a, [k]) => a + (n[k] || 0), 0)), el = $("#q_niveis");
+    if (el.classList.contains("sete")) { el.classList.remove("sete"); el.innerHTML = ""; }
     if (!el.children.length) el.innerHTML = itens.map(([k, c, t]) => `<div class="nv" data-k="${k}"><span class="c" style="background:${c}">0%</span><span><b>${t}</b><span class="tr"><i style="width:0;background:${c}"></i></span></span><span class="num">0</span></div>`).join("");
     itens.forEach(([k]) => { const r = el.querySelector(`[data-k="${k}"]`), v = n[k] || 0;
       r.querySelector(".c").textContent = Math.round(v / tot * 100) + "%"; r.querySelector("i").style.width = (v / tot * 100) + "%"; r.querySelector(".num").textContent = v; });
@@ -260,7 +292,7 @@ RENDER["mapa-ia"] = (() => {
   return {
     montar(el) {
       el.innerHTML = Q.map(([k, h3, h2, corpo], i) => `<section class="card" id="c_${k}" style="--tom:${TOM[k]}"><span class="n">${i + 1}</span><span class="ic">${ICO[k]}</span><h3>${h3}</h3><h2>${h2}</h2>${corpo}</section>`).join("");
-      tri([]); quad([[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]); niveis({});
+      tri([]); quad([[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]); sete([0, 0, 0, 0, 0, 0, 0]);
       barras($("#q_areas"), []); barras($("#q_desps"), []); barras($("#q_doms"), []);
     },
     desenhar(d) {
@@ -269,7 +301,8 @@ RENDER["mapa-ia"] = (() => {
       const ds = d.desps.map(([i, v]) => [nome(D.desperdicios, i), v]); barras($("#q_desps"), ds); marcar("desps", ds);
       const dm = d.doms.map(([i, v]) => [nome(D.dominios, i), v]); barras($("#q_doms"), dm, "#4E6E8E"); marcar("doms", dm);
       tri(d.tri); marcar("tri", d.tri.length); antes.triN = d.tri.length;
-      quad(d.quad); marcar("quad", d.quad); niveis(d.niveis); marcar("niveis", d.niveis);
+      quad(d.quad); marcar("quad", d.quad);
+      if (Array.isArray(d.n7)) { sete(d.n7); marcar("niveis", d.n7); } else { niveis(d.niveis); marcar("niveis", d.niveis); }
     }
   };
 })();

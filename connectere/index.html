@@ -63,6 +63,15 @@ input[type=text]{width:100%;border:1.5px solid var(--rule);border-radius:12px;pa
 .nivel small{display:block;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#C9A24D}
 .nivel b{display:block;font-size:17px;line-height:1.25}
 .nivel span{display:block;font-size:13px;color:#E8DCCD}
+.nv7{display:flex;flex-direction:column;gap:7px}
+.nv7 .g{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:var(--muted);margin:8px 0 1px;display:flex;align-items:center;gap:8px}
+.nv7 .g .tag{letter-spacing:.04em;text-transform:none;font-weight:600;background:#FDF0E8;color:var(--terra);border-radius:20px;padding:2px 9px}
+.nv7 .opc{padding:10px 12px}
+.nv7 .num{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px}
+.nv7 .opc.sel{box-shadow:0 0 0 2px var(--orange) inset}
+.dica{font-size:13px;color:var(--muted);line-height:1.4;margin:2px 0 6px}
+.anote{display:flex;gap:10px;align-items:center;background:var(--orange);color:#fff;border-radius:12px;padding:12px 14px;font-weight:700;font-size:15.5px;line-height:1.3;margin-top:14px}
+.anote svg{flex:none;width:24px;height:24px}
 .frase{background:#FDF0E8;border-left:4px solid var(--orange);border-radius:10px;padding:14px 16px;color:var(--ink);font-size:16.5px;line-height:1.45;margin:14px 0}
 .frase b{color:var(--terra)}
 .confs{display:grid;gap:8px;margin-top:6px}
@@ -176,9 +185,13 @@ nav.acoes .in{display:flex;gap:10px;width:100%;max-width:560px}
 <section class="passo" data-p="5">
   <div class="sobr">5 de 5 · Amanhã</div>
   <h2>O seu primeiro uso da IA</h2>
-  <div class="nivel"><span class="ic" id="nivelIc"></span><div><small>Nível sugerido</small><b id="nivelNome"></b><span id="nivelSub"></span></div></div>
   <div class="bloco">
-    <div class="q">“Amanhã vou usar a IA para <span id="tarefaTxt"></span>, e saberei que funcionou se…”</div>
+    <div class="q">“Amanhã vou usar a IA para <span id="tarefaTxt"></span>.” Em que nível de delegação?</div>
+    <p class="dica">Quanto maior o efeito de um erro, mais perto da pessoa fica a decisão.</p>
+    <div class="nv7" id="niveis7"></div>
+  </div>
+  <div class="bloco">
+    <div class="q">“…e saberei que funcionou se…”</div>
     <div class="lista" id="criterios"></div>
     <input type="text" id="critTxt" maxlength="140" placeholder="Ou escreva o seu critério (opcional)" style="margin-top:10px">
   </div>
@@ -193,8 +206,9 @@ nav.acoes .in{display:flex;gap:10px;width:100%;max-width:560px}
 <section class="passo" data-p="6">
   <div class="ok-ic"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M20 6 9 17l-5-5" /> </svg></div>
   <h1>Pronto. <em>Seu compromisso entrou no painel.</em></h1>
+  <div class="anote"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M13 21h8" /> <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> </svg><span>Anote esta frase na sua coluna do quadro do trio.</span></div>
   <div class="frase" id="fraseFinal"></div>
-  <div class="nivel"><span class="ic" id="nivelIc2"></span><div><small>Nível</small><b id="nivelNome2"></b><span id="nivelSub2"></span></div></div>
+  <div class="nivel"><span class="ic" id="nivelIc2"></span><div><small>Nível de delegação</small><b id="nivelNome2"></b><span id="nivelSub2"></span></div></div>
   <div class="bloco">
     <div class="q">Agora, com o seu trio</div>
     <p>Mostre esta tela, conte como vai conferir o resultado e ouça os outros dois. Depois, registrem os três usos no quadro impresso da mesa.</p>
@@ -258,6 +272,15 @@ const DADOS = {
     apoia: {nome: "A IA apoia, a pessoa decide", sub: "pontos 2 a 5: a IA dá forma, questiona, aprimora ou propõe opções", icone: "users"},
     executa: {nome: "A IA executa, a pessoa supervisiona", sub: "pontos 6 e 7: com aprovação ou dentro de limites claros", icone: "sparkles"}
   },
+  niveis7: [
+    {n: 1, g: "faz", nome: "A pessoa executa", txt: "A IA fica fora da tarefa."},
+    {n: 2, g: "apoia", nome: "A IA dá forma", txt: "A pessoa decide; a IA redige."},
+    {n: 3, g: "apoia", nome: "A IA questiona", txt: "A pessoa formula; a IA aponta riscos."},
+    {n: 4, g: "apoia", nome: "A IA aprimora", txt: "A pessoa rascunha; a IA propõe ajustes."},
+    {n: 5, g: "apoia", nome: "A IA propõe opções", txt: "A IA gera; a pessoa escolhe."},
+    {n: 6, g: "executa", nome: "A IA executa com aprovação", txt: "Nada vale sem a aprovação da pessoa."},
+    {n: 7, g: "executa", nome: "A IA atua com limites", txt: "Limites claros; conferência por amostragem."}
+  ],
   criterios: ["a tarefa exigir menos tempo", "houver menos retrabalho", "a resposta chegar mais rápido a quem precisa", "o resultado tiver menos erros", "sobrar tempo para o que exige conhecimento"],
   conferencias: [
     {icone: "badge-check", nome: "Testar com resposta conhecida", txt: "Comparar com um resultado que você já conhece."},
@@ -281,7 +304,7 @@ function nivelSugerido(tri, efeito) {
 <script>
 const ICONES = {"arrow-left": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"m12 19-7-7 7-7\" /> <path d=\"M19 12H5\" /> </svg>", "arrow-right": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M5 12h14\" /> <path d=\"m12 5 7 7-7 7\" /> </svg>", "arrow-right-left": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"m16 3 4 4-4 4\" /> <path d=\"M20 7H4\" /> <path d=\"m8 21-4-4 4-4\" /> <path d=\"M4 17h16\" /> </svg>", "badge-check": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z\" /> <path d=\"m16 9-5.5 5.5L8 12\" /> </svg>", "chart-column": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M3 3v16a2 2 0 0 0 2 2h16\" /> <path d=\"M18 17V9\" /> <path d=\"M13 17V5\" /> <path d=\"M8 17v-3\" /> </svg>", "check": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M20 6 9 17l-5-5\" /> </svg>", "code-xml": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"m18 16 4-4-4-4\" /> <path d=\"m6 8-4 4 4 4\" /> <path d=\"m14.5 4-5 16\" /> </svg>", "cog": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M11 10.27 7 3.34\" /> <path d=\"m11 13.73-4 6.93\" /> <path d=\"M12 22v-2\" /> <path d=\"M12 2v2\" /> <path d=\"M14 12h8\" /> <path d=\"m17 20.66-1-1.73\" /> <path d=\"m17 3.34-1 1.73\" /> <path d=\"M2 12h2\" /> <path d=\"m20.66 17-1.73-1\" /> <path d=\"m20.66 7-1.73 1\" /> <path d=\"m3.34 17 1.73-1\" /> <path d=\"m3.34 7 1.73 1\" /> <circle cx=\"12\" cy=\"12\" r=\"2\" /> <circle cx=\"12\" cy=\"12\" r=\"8\" /> </svg>", "copy-plus": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <line x1=\"15\" x2=\"15\" y1=\"12\" y2=\"18\" /> <line x1=\"12\" x2=\"18\" y1=\"15\" y2=\"15\" /> <rect x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /> <path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" /> </svg>", "crown": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z\" /> <path d=\"M5 21h14\" /> </svg>", "file-text": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\" /> <path d=\"M14 2v5a1 1 0 0 0 1 1h5\" /> <path d=\"M10 9H8\" /> <path d=\"M16 13H8\" /> <path d=\"M16 17H8\" /> </svg>", "folder-kanban": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z\" /> <path d=\"M8 10v4\" /> <path d=\"M12 10v2\" /> <path d=\"M16 10v6\" /> </svg>", "graduation-cap": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\" /> <path d=\"M22 10v6\" /> <path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\" /> </svg>", "handshake": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"m11 17 2 2a1 1 0 1 0 3-3\" /> <path d=\"m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4\" /> <path d=\"m21 3 1 11h-2\" /> <path d=\"M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3\" /> <path d=\"M3 4h8\" /> </svg>", "headset": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z\" /> <path d=\"M21 16v2a4 4 0 0 1-4 4h-5\" /> </svg>", "hourglass": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M5 22h14\" /> <path d=\"M5 2h14\" /> <path d=\"M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22\" /> <path d=\"M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2\" /> </svg>", "layers": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\" /> <path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\" /> <path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\" /> </svg>", "lock": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <rect x=\"3\" y=\"11\" rx=\"2\" ry=\"2\" /> <path d=\"M7 11V7a5 5 0 0 1 10 0v4\" /> </svg>", "megaphone": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z\" /> <path d=\"M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14\" /> <path d=\"M8 6v8\" /> </svg>", "message-circle": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\" /> </svg>", "move": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M12 2v20\" /> <path d=\"m15 19-3 3-3-3\" /> <path d=\"m19 9 3 3-3 3\" /> <path d=\"M2 12h20\" /> <path d=\"m5 9-3 3 3 3\" /> <path d=\"m9 5 3-3 3 3\" /> </svg>", "pen-line": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M13 21h8\" /> <path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" /> </svg>", "repeat": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"m17 2 4 4-4 4\" /> <path d=\"M3 11v-1a4 4 0 0 1 4-4h14\" /> <path d=\"m7 22-4-4 4-4\" /> <path d=\"M21 13v1a4 4 0 0 1-4 4H3\" /> </svg>", "rocket": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5\" /> <path d=\"M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09\" /> <path d=\"M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z\" /> <path d=\"M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05\" /> </svg>", "scale": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M12 3v18\" /> <path d=\"m19 8 3 8a5 5 0 0 1-6 0zV7\" /> <path d=\"M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1\" /> <path d=\"m5 8 3 8a5 5 0 0 1-6 0zV7\" /> <path d=\"M7 21h10\" /> </svg>", "search": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"m21 21-4.34-4.34\" /> <circle cx=\"11\" cy=\"11\" r=\"8\" /> </svg>", "shuffle": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"m18 14 4 4-4 4\" /> <path d=\"m18 2 4 4-4 4\" /> <path d=\"M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22\" /> <path d=\"M2 6h1.972a4 4 0 0 1 3.6 2.2\" /> <path d=\"M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45\" /> </svg>", "sparkles": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\" /> <path d=\"M20 2v4\" /> <path d=\"M22 4h-4\" /> <circle cx=\"4\" cy=\"20\" r=\"2\" /> </svg>", "triangle-alert": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\" /> <path d=\"M12 9v4\" /> <path d=\"M12 17h.01\" /> </svg>", "user": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\" /> <circle cx=\"12\" cy=\"7\" r=\"4\" /> </svg>", "users": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\" /> <path d=\"M16 3.128a4 4 0 0 1 0 7.744\" /> <path d=\"M22 21v-2a4 4 0 0 0-3-3.87\" /> <circle cx=\"9\" cy=\"7\" r=\"4\" /> </svg>", "wallet": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\" /> <path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\" /> </svg>"};
 const $ = s => document.querySelector(s);
-const est = {area: null, desps: [], tarefa: null, tarefaTxt: "", dominio: null, outra: false, tri: null, efeito: null, freq: null, relato: "", criterio: null, critTxt: ""};
+const est = {area: null, desps: [], tarefa: null, tarefaTxt: "", dominio: null, outra: false, tri: null, efeito: null, freq: null, relato: "", criterio: null, critTxt: "", n7: null};
 let passo = 0;
 const ID = (() => { try { let v = localStorage.getItem("mapaia_id"); if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)); localStorage.setItem("mapaia_id", v); } return v; } catch (e) { return String(Date.now()) + Math.random().toString(16).slice(2); } })();
 
@@ -343,14 +366,25 @@ function textoTarefa() {
   if (est.outra) return (est.tarefaTxt || "").trim() || ("uma tarefa de " + nomeDom(est.dominio).toLowerCase());
   const t = (DADOS.tarefas[est.area] || [])[est.tarefa]; return t ? t[0] : "";
 }
-function nivel() { return nivelSugerido(est.tri || [0.34, 0.33, 0.33], est.efeito == null ? 1 : est.efeito); }
+function sugerido() { return nivelSugerido(est.tri || [0.34, 0.33, 0.33], est.efeito == null ? 1 : est.efeito); }
+function nv7() { return DADOS.niveis7.find(x => x.n === est.n7) || null; }
+function nivel() { const x = nv7(); return x ? x.g : sugerido(); }
+const COR_G = {faz: "#2A211C", apoia: "#B5781E", executa: "#E5662C"};
 function criterio() { return (est.critTxt || "").trim() || (est.criterio != null ? DADOS.criterios[est.criterio] : ""); }
-function frase() { const n = DADOS.niveis[nivel()]; return `Amanhã vou usar a IA para <b>${esc(textoTarefa())}</b>, no nível “${n.nome}”, e saberei que funcionou se <b>${esc(criterio())}</b>.`; }
+function frase() { const x = nv7(); return `Amanhã vou usar a IA para <b>${esc(textoTarefa())}</b>, no nível <b>${x.n}, “${esc(x.nome)}”</b>, e saberei que funcionou se <b>${esc(criterio())}</b>.`; }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
 function montarAmanha() {
-  const n = DADOS.niveis[nivel()];
-  ["", "2"].forEach(k => { $("#nivelIc" + k).innerHTML = ICONES[n.icone]; $("#nivelNome" + k).textContent = n.nome; $("#nivelSub" + k).textContent = n.sub; });
   $("#tarefaTxt").textContent = textoTarefa();
+  const sg = sugerido(), nv = $("#niveis7"); nv.innerHTML = "";
+  ["faz", "apoia", "executa"].forEach(g => {
+    const h = document.createElement("div"); h.className = "g";
+    h.innerHTML = esc(DADOS.niveis[g].nome) + (g === sg ? ' <span class="tag">indicado</span>' : "");
+    nv.appendChild(h);
+    DADOS.niveis7.filter(x => x.g === g).forEach(x => {
+      const b = opc("", x.nome, x.txt, est.n7 === x.n);
+      b.querySelector(".ic").outerHTML = `<span class="num" style="background:${COR_G[g]}">${x.n}</span>`;
+      b.onclick = () => { est.n7 = x.n; montarAmanha(); atualizar(); }; nv.appendChild(b); });
+  });
   const el = $("#criterios"); el.innerHTML = "";
   DADOS.criterios.forEach((t, i) => { const c = opc("badge-check", t.charAt(0).toUpperCase() + t.slice(1), "", est.criterio === i && !est.critTxt.trim());
     c.onclick = () => { est.criterio = i; est.critTxt = ""; $("#critTxt").value = ""; montarAmanha(); atualizar(); }; el.appendChild(c); });
@@ -363,7 +397,7 @@ function pode() {
   if (passo === 2) return est.desps.length > 0;
   if (passo === 3) return est.outra ? !!est.dominio : est.tarefa != null;
   if (passo === 4) return est.tri && est.efeito != null && est.freq != null;
-  if (passo === 5) return !!criterio();
+  if (passo === 5) return !!est.n7 && !!criterio();
   return false;
 }
 function atualizar() {
@@ -378,13 +412,15 @@ function ir(n) {
   passo = n;
   document.querySelectorAll(".passo").forEach(s => s.classList.toggle("ativo", +s.dataset.p === n));
   if (n === 1) montarAreas(); if (n === 2) montarDesps(); if (n === 3) montarTarefas(); if (n === 4) montarEscalas(); if (n === 5) montarAmanha();
-  if (n === 6) $("#fraseFinal").innerHTML = frase();
+  if (n === 6) { $("#fraseFinal").innerHTML = frase(); const x = nv7(), g = DADOS.niveis[x.g];
+    $("#nivelIc2").innerHTML = String(x.n); $("#nivelIc2").style.cssText = "font-weight:700;font-size:20px;background:" + COR_G[x.g];
+    $("#nivelNome2").textContent = x.nome; $("#nivelSub2").textContent = g.nome + ". " + x.txt; }
   window.scrollTo({top: 0, behavior: "smooth"}); atualizar();
 }
 async function enviar() {
   const btn = $("#seguir"); btn.disabled = true; btn.textContent = "Enviando…"; $("#erro").style.display = "none";
   const corpo = {acao: "responder", id: ID, area: est.area, desps: est.desps, tarefa: textoTarefa(), dominio: est.dominio,
-    outra: est.outra, tri: est.tri, efeito: est.efeito, freq: est.freq, nivel: nivel(), criterio: criterio(), relato: (est.relato || "").trim()};
+    outra: est.outra, tri: est.tri, efeito: est.efeito, freq: est.freq, nivel: nivel(), n7: est.n7, criterio: criterio(), relato: (est.relato || "").trim()};
   try { localStorage.setItem("mapaia_ultima", JSON.stringify(corpo)); } catch (e) {}
   for (let t = 0; t < 3; t++) {
     try {
