@@ -475,7 +475,7 @@ function textoIA(ev, dados) {
     'Nunca identifique pessoas: não cite nomes, não associe respostas abertas a áreas ou cargos quando isso permitir identificar alguém.',
     'Regras de estilo obrigatórias: nunca use travessão (—); nunca use a construção "não é X, é Y" nem "X entrou, Y saiu"; nada de clichês de IA ("é importante ressaltar", "nesse sentido", "jornada transformadora", "desbloquear potencial");',
     'não use as palavras: cruzar, cruzamento, mindset, zona, ensaio, desperdício, autópsia, retardar, "por cada", dono, virar, travar, puxar, botar, fatiar, chato; nada de afirmações infladas ou superlativos.',
-    'Títulos objetivos de consultoria, nunca metafóricos nem de manchete. Use os números reais fornecidos, sem inventar dados.',
+    'Títulos objetivos de consultoria, nunca metafóricos nem de manchete. Cada título tem duas partes que formam uma única frase: a segunda parte continua a primeira e começa com letra minúscula (salvo nome próprio ou sigla). Nunca cite o nome do aplicativo (Pulso) em títulos, na capa ou no texto. Use os números reais fornecidos, sem inventar dados.',
     'Toda recomendação traz um exemplo de aplicação, que você escreve como exemplo hipotético (o sistema já acrescenta o rótulo "Exemplo, apenas ilustrativo").',
     'Responda somente com um objeto JSON válido, sem comentários e sem texto fora do JSON, respeitando os limites de caracteres indicados.'
   ].join(' ');
@@ -510,10 +510,25 @@ function textoIA(ev, dados) {
       if (resp.getResponseCode() !== 200) { console.error('IA ' + resp.getResponseCode() + ' ' + resp.getContentText().slice(0, 300)); continue; }
       var corpo = JSON.parse(resp.getContentText()), txt = (corpo.content || []).map(function (c) { return c.text || ''; }).join('');
       var j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
-      return completar(limpar(j), textoPadrao(ev, dados));
+      return completar(titulos(limpar(j), ev), textoPadrao(ev, dados));
     } catch (x) { console.error('IA ' + x); }
   }
   return textoPadrao(ev, dados);
+}
+
+// Títulos em duas partes formam uma frase: sem o nome do aplicativo e com a continuação em minúscula (nomes do evento e do cliente preservados).
+function titulos(tx, ev) {
+  var nomes = (String(ev.nome || '') + ' ' + String(ev.cliente || '')).split(/\s+/);
+  var ajustar = function (par) {
+    if (!Array.isArray(par) || par.length < 2) return par;
+    var a = String(par[0] || '').replace(/^Pulso\s*[:·\-]\s*/i, ''), b = String(par[1] || '').replace(/^Pulso\s*[:·\-]\s*/i, '');
+    var w = (b.match(/^\S+/) || [''])[0].replace(/[^\wÀ-ú]/g, '');
+    if (/^[A-ZÀ-Ý][a-zà-ÿ]/.test(b) && nomes.indexOf(w) < 0) b = b.charAt(0).toLowerCase() + b.slice(1);
+    return [a, b];
+  };
+  ['capa_titulo', 'visao_titulo', 'frentes_titulo', 'proximos_titulo'].forEach(function (k) { if (tx[k]) tx[k] = ajustar(tx[k]); });
+  (tx.leituras || []).forEach(function (l) { if (l.titulo) l.titulo = ajustar(l.titulo); });
+  return tx;
 }
 
 function limpar(o) {
