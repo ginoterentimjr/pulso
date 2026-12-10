@@ -16,7 +16,8 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:var(--paper);color:var(--body);font-family:Poppins,system-ui,sans-serif;overflow:hidden}
 body{display:flex;flex-direction:column;font-size:clamp(11px,1.02vw,22px)}
-body.embed{font-size:min(1.02vw,1.8vh)}
+body.embed{font-size:13.06px;width:1280px;height:720px;flex:none;transform-origin:0 0;position:absolute;left:0;top:0}
+body.embed .palco .q{width:302px;height:302px}
 body.embed .teclas{display:none}
 /* ---------- cabeçalho ---------- */
 header{position:relative;background:var(--dark) url(img/cabecalho.jpg) center/cover;color:var(--creme);display:flex;align-items:center;gap:1.3em;padding:1em 1.8em;overflow:hidden}
@@ -312,7 +313,13 @@ window.RENDER = RENDER;
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
 const EMBED = params.has("embed");
-if (EMBED) document.body.classList.add("embed");
+let ESC = 1;
+if (EMBED) {
+  document.body.classList.add("embed");
+  const ajustar = () => { const w = innerWidth, h = innerHeight; ESC = Math.min(w / 1280, h / 720);
+    document.body.style.transform = `translate(${(w - 1280 * ESC) / 2}px, ${(h - 720 * ESC) / 2}px) scale(${ESC})`; };
+  ajustar(); addEventListener("resize", ajustar);
+}
 let id = params.get("e") || (EMBED ? null : (() => { try { return localStorage.getItem("pulso.evento"); } catch (e) { return null; } })()) || PADRAO;
 if (!EVENTOS[id]) id = PADRAO;
 if (!EMBED) try { localStorage.setItem("pulso.evento", id); } catch (e) {}
@@ -340,7 +347,7 @@ function palco(on) {
   q.style.transform = "none"; pal.classList.remove("entra"); void q.offsetWidth;
   pal.classList.add("sai");
   if (a.width && b.width) {
-    const s = b.width / a.width, dx = (b.left + b.width / 2) - (a.left + a.width / 2), dy = (b.top + b.height / 2) - (a.top + a.height / 2);
+    const s = b.width / a.width, dx = ((b.left + b.width / 2) - (a.left + a.width / 2)) / ESC, dy = ((b.top + b.height / 2) - (a.top + a.height / 2)) / ESC;
     requestAnimationFrame(() => requestAnimationFrame(() => { q.style.transform = `translate(${dx}px, ${dy}px) scale(${s})`; }));
   }
   setTimeout(() => {
