@@ -383,7 +383,8 @@ document.addEventListener("keydown", e => {
 });
 $("#abrirQR").onclick = () => palco(true);
 $("#palco").onclick = () => palco(false);
-palco(true);
+// sai=1: o slide do PowerPoint entra com o código grande e, no avanço, este slide o faz subir para o canto
+if (params.get("sai")) { $("#palco").classList.add("on"); setTimeout(() => palco(false), 650); } else palco(true);
 if (!EMBED && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 atualizar(); setInterval(() => { if (EMBED || !document.hidden) atualizar(); }, EV.intervalo || 4000);
 </script>

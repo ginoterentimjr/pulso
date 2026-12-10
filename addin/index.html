@@ -37,8 +37,10 @@ let EVENTOS = {}, iniciado = false;
 function cfg() { try { return Office.context.document.settings; } catch (e) { return null; } }
 function mostrar(id) {
   $("#escolha").classList.remove("on");
-  const alvo = `../?e=${encodeURIComponent(id)}&embed=1&v=${Date.now()}`;
-  if (!$("#painel").src.endsWith(alvo.slice(2))) $("#painel").src = alvo;
+  let sai = url.get("sai") === "1";
+  try { const s = cfg(); if (s && s.get("inicio") === "sai") sai = true; } catch (e) {}
+  const alvo = `../?e=${encodeURIComponent(id)}&embed=1${sai ? "&sai=1" : ""}&v=${Date.now()}`;
+  $("#painel").src = alvo;
 }
 function escolher() {
   const l = $("#lista"); l.innerHTML = "";
