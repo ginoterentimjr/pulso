@@ -70,7 +70,7 @@ svg.fig{width:100%;flex:1;min-height:0}
 .nv .tr{display:block;height:.75em;background:#F1E7DC;border-radius:.4em;overflow:hidden;margin-top:.3em}
 .nv .tr i{display:block;height:100%;transition:width .9s cubic-bezier(.2,.8,.2,1)}
 .nv .num{text-align:right;font-weight:700;color:var(--ink);font-size:1.3em;font-variant-numeric:tabular-nums}
-.niveis.sete{gap:.34em}
+.niveis.sete{gap:.3em}
 .n7{display:grid;grid-template-columns:1.75em minmax(7em,14.5em) 1fr 1.8em;gap:.6em;align-items:center;font-size:.96em;line-height:1.15;color:var(--ink)}
 .n7 .d{width:1.75em;height:1.75em;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:.92em}
 .n7 .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -79,7 +79,7 @@ svg.fig{width:100%;flex:1;min-height:0}
 .n7 b{text-align:right;font-variant-numeric:tabular-nums}
 .n7.top .t{font-weight:700}
 .n7.top .d{box-shadow:0 0 0 .2em rgba(229,102,44,.3)}
-.niveis .grp{display:flex;gap:1em;font-size:.72em;color:var(--muted);margin-top:.35em;flex-wrap:wrap}
+.niveis .grp{display:flex;gap:1.1em;font-size:.72em;color:var(--muted);margin-top:.3em;white-space:nowrap}
 .niveis .grp i{display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:.35em;vertical-align:-.05em}
 .vazio{color:var(--muted);font-size:.95em;text-align:center;margin:auto;line-height:1.4}
 /* ---------- rodapé ---------- */
@@ -271,7 +271,7 @@ RENDER["mapa-ia"] = (() => {
     if (!el.classList.contains("sete")) {
       el.classList.add("sete");
       el.innerHTML = N7.map(([t, c], k) => `<div class="n7" data-k="${k}"><span class="d" style="background:${c}">${k + 1}</span><span class="t">${t}</span><span class="tr"><i style="width:0;background:${c}"></i></span><b>0</b></div>`).join("") +
-        '<div class="grp"><span><i style="background:#2A211C"></i>A pessoa faz</span><span><i style="background:#B5781E"></i>A IA apoia, a pessoa decide</span><span><i style="background:#E5662C"></i>A IA executa, a pessoa supervisiona</span></div>';
+        '<div class="grp"><span><i style="background:#2A211C"></i>1 · a pessoa faz</span><span><i style="background:#B5781E"></i>2 a 5 · a IA apoia</span><span><i style="background:#E5662C"></i>6 e 7 · a IA executa</span></div>';
       void el.offsetWidth;
     }
     [...el.querySelectorAll(".n7")].forEach((r, k) => { r.querySelector("i").style.width = (v[k] / max * 100) + "%"; r.querySelector("b").textContent = v[k]; r.classList.toggle("top", top > 0 && v[k] === top); });
@@ -370,7 +370,7 @@ async function atualizar() {
       ultimo = d.total;
       $("#pcont").textContent = d.total ? `${d.total} ${d.total === 1 ? "resposta" : "respostas"} até agora` : "";
     }
-    $("#hora").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR") + (EMBED ? ` · v3 ${innerWidth}x${innerHeight} e${ESC.toFixed(2)} f${getComputedStyle(document.body).fontSize} r${devicePixelRatio}` : "");
+    $("#hora").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR");
   } catch (e) {
     falhas++; if (falhas > 1) { $("#vivo").classList.add("off"); $("#hora").textContent = "Reconectando…"; }
   } finally { clearTimeout(h); emCurso = false; }
