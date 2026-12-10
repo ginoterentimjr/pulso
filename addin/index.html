@@ -36,6 +36,7 @@ const url = new URLSearchParams(location.search);
 let EVENTOS = {}, iniciado = false;
 function cfg() { try { return Office.context.document.settings; } catch (e) { return null; } }
 function mostrar(id) {
+  ultimoId = id;
   $("#escolha").classList.remove("on");
   let sai = url.get("sai") === "1";
   try { const s = cfg(); if (s && s.get("inicio") === "sai") sai = true; } catch (e) {}
@@ -80,6 +81,9 @@ function teclas(doc) {
   }, true);
 }
 teclas(document);
+// Ao voltar a este slide, o painel recomeça (no modo "sai", o código sobe de novo para o canto).
+let ultimoId = null;
+document.addEventListener("visibilitychange", () => { if (!document.hidden && ultimoId) mostrar(ultimoId); });
 $("#painel").addEventListener("load", () => { try { teclas($("#painel").contentDocument); } catch (e) {} });
 if (window.Office && Office.onReady) Office.onReady(() => { vista(); iniciar(); });
 setTimeout(iniciar, 2500);
