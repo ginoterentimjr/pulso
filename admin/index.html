@@ -60,6 +60,8 @@ textarea{min-height:70px;resize:vertical}
 .links{display:grid;grid-template-columns:160px 1fr;gap:14px;align-items:center}
 .qr{background:#fff;border-radius:10px;padding:8px;border:1px solid var(--rule)}
 .qr svg{width:100%;display:block}
+.chk{font-weight:400;display:flex;gap:8px;align-items:center;margin:6px 0 0;font-size:13px}
+.chk input{width:auto}
 .agenda{max-height:280px;overflow:auto;border:1px solid var(--rule);border-radius:8px;background:#fff;margin-top:8px}
 .agenda .c{padding:9px 12px;border-bottom:1px solid var(--rule)}
 .agenda .c b{font-size:13px}
@@ -140,6 +142,9 @@ function detalhe(id) {
       <div class="barra" style="margin-top:8px"><input id="ag_data" type="date" value="${esc(e.data || "")}" style="width:170px"><input id="ag_termo" placeholder="Palavra do compromisso, por exemplo o cliente" style="width:280px" value="${esc(e.cliente || "")}"><button id="ag_buscar">Buscar convidados na agenda</button></div>
       <div id="agenda"></div></div>
     <div><label>Mínimo de pessoas para enviar <small>abaixo disso, o relatório não sai</small></label><input id="f_min" type="number" min="1" value="${e.minimo}"></div>
+    <div><label>Quem recebe o relatório</label>
+      <label class="chk"><input type="checkbox" id="f_contr" ${e.enviar_contratantes ? "checked" : ""}> Os contratantes, nos destinatários acima</label>
+      <label class="chk"><input type="checkbox" id="f_part" ${e.enviar_participantes ? "checked" : ""}><span>A plateia: no fim, cada pessoa pode deixar o e-mail <small>(${e.contatos} ${plural(e.contatos, "e-mail", "e-mails")} até agora)</small></span></label></div>
   </div>
   <div class="barra"><button class="pri" id="salvarEv">Salvar evento</button><button id="dupEv">Duplicar</button><button id="resEv" class="perigo">Resetar respostas</button><button id="excEv" class="perigo">Excluir evento</button></div>
 
@@ -154,7 +159,7 @@ function detalhe(id) {
     <p style="margin:0 0 10px"><a href="${linkSeq}" target="_blank">${linkSeq}</a></p>
     <label>Código do slide de envio automático <small>cole no suplemento Pulso de um slide logo depois da dinâmica</small></label>
     <span class="cod" id="codEnvio">${codigoEnvio(e)}</span>
-    <p style="font-size:12px;color:var(--muted);margin:8px 0 0">Quando esse slide aparece na apresentação, o Pulso confere o mínimo de pessoas e os destinatários, gera o relatório e envia uma única vez. Pode ser um slide qualquer: o suplemento ocupa só um ponto discreto no canto.</p>
+    <p style="font-size:12px;color:var(--muted);margin:8px 0 0">Quando esse slide aparece na apresentação, o Pulso confere o mínimo de pessoas, gera o relatório e envia uma única vez aos contratantes e à plateia que deixou o e-mail; quem deixar o e-mail depois recebe na hora. Pode ser um slide qualquer: o suplemento ocupa só um ponto discreto no canto.</p>
   </div></div>
 
   <div class="sob">Relatório</div>
@@ -188,7 +193,7 @@ async function acao(corpo, msg, recarregar = true) {
   catch (e) { if (e.message !== "acesso") toast("Sem conexão com o serviço."); }
 }
 function ligar(e) {
-  $("#salvarEv").onclick = () => acao({acao: "salvar_evento", evento: {id: e.id, nome: $("#f_nome").value, cliente: $("#f_cliente").value, data: $("#f_data").value, status: $("#f_status").value, contexto: $("#f_contexto").value, destinatarios: $("#f_dest").value, minimo: $("#f_min").value}}, "Evento salvo.");
+  $("#salvarEv").onclick = () => acao({acao: "salvar_evento", evento: {id: e.id, nome: $("#f_nome").value, cliente: $("#f_cliente").value, data: $("#f_data").value, status: $("#f_status").value, contexto: $("#f_contexto").value, destinatarios: $("#f_dest").value, minimo: $("#f_min").value, enviar_contratantes: $("#f_contr").checked, enviar_participantes: $("#f_part").checked}}, "Evento salvo.");
   $("#dupEv").onclick = async () => { const j = await acao({acao: "duplicar", tipo: "evento", id: e.id}, "Evento duplicado, sem respostas e sem destinatários."); if (j && j.id) { SEL = j.id; await carregar(); } };
   $("#resEv").onclick = () => confirm(`Apagar todas as respostas de "${e.nome}"? O relatório poderá ser enviado de novo.`) && acao({acao: "resetar", tipo: "evento", id: e.id}, "Respostas apagadas.");
   $("#excEv").onclick = () => confirm(`Excluir "${e.nome}", com todas as interações e respostas? Não há como desfazer.`) && acao({acao: "excluir", tipo: "evento", id: e.id}, "Evento excluído.").then(() => { SEL = null; carregar(false); });
@@ -223,7 +228,7 @@ function ligar(e) {
       await carregar(); } catch (x) { toast("O serviço demorou a responder; confira a lista de envios em instantes."); bs.forEach(b => b.disabled = false); }
   };
   $("#previa").onclick = () => rel({enviar: false}, "Prévia pronta.");
-  $("#enviarRel").onclick = () => confirm(`Gerar e enviar agora para: ${e.destinatarios || "(sem destinatários)"}?`) && rel({enviar: true}, "Relatório enviado.");
+  $("#enviarRel").onclick = () => confirm(`Gerar e enviar agora${e.enviar_contratantes ? " para: " + (e.destinatarios || "(sem destinatários)") : ""}${e.enviar_participantes ? ` e para ${e.contatos} ${plural(e.contatos, "pessoa da plateia", "pessoas da plateia")}` : ""}?`) && rel({enviar: true}, "Relatório enviado.");
   const rv = $("#revisada"); if (rv) rv.onclick = () => confirm("Enviar aos destinatários a versão atual do Google Slides, como versão revisada?") && rel({enviar: true, revisado: true}, "Versão revisada enviada.");
 }
 function formEventos(box, base) {

@@ -15,10 +15,11 @@ var TIPOS = ['multipla', 'varias', 'nuvem', 'escala5', 'escala10', 'aberta', 'ra
 var NOME_TIPO = {multipla: 'Múltipla escolha', varias: 'Várias escolhas', nuvem: 'Nuvem de palavras', escala5: 'Escala de 1 a 5',
                  escala10: 'Escala de 0 a 10', aberta: 'Pergunta aberta', ranking: 'Ranking'};
 var CAB = {
-  Eventos: ['id', 'nome', 'cliente', 'data', 'compromisso', 'destinatarios', 'contexto', 'minimo', 'status', 'chave', 'enviado_em', 'pdf', 'apresentacao', 'criado'],
+  Eventos: ['id', 'nome', 'cliente', 'data', 'compromisso', 'destinatarios', 'contexto', 'minimo', 'status', 'chave', 'enviado_em', 'pdf', 'apresentacao', 'criado', 'enviar_contratantes', 'enviar_participantes'],
   Interacoes: ['id', 'evento', 'ordem', 'titulo', 'pergunta', 'tipo', 'opcoes', 'status', 'estilo', 'criado'],
   Respostas: ['data', 'interacao', 'aparelho', 'resposta'],
-  Envios: ['data', 'evento', 'versao', 'destinatarios', 'pdf', 'apresentacao', 'resultado']
+  Envios: ['data', 'evento', 'versao', 'destinatarios', 'pdf', 'apresentacao', 'resultado'],
+  Contatos: ['data', 'evento', 'email', 'enviado_em']
 };
 var AVISO_IA = 'Texto gerado por inteligência artificial durante a palestra, a partir das respostas anônimas da plateia, e pode conter imprecisões. ' +
   'A consultoria revisará este relatório e encaminhará eventuais correções; se identificar algo a ajustar, o cliente também pode solicitar.';
@@ -36,6 +37,7 @@ function doPost(e) {
     if (a === 'responder') return saida(acaoResponder(req));
     if (a === 'painel') return saida(acaoPainel(req));
     if (a === 'gatilho') return saida(acaoGatilho(req));
+    if (a === 'contato') return saida(acaoContato(req));
     if (!admin(req)) return saida({ok: false, erro: 'acesso'});
     if (a === 'estado') return saida(acaoEstado());
     if (a === 'salvar_evento') return saida(acaoSalvarEvento(req));
@@ -144,7 +146,7 @@ function opcoesDe(it) { try { var o = JSON.parse(it.opcoes || '[]'); return Arra
 function publica(it, ev) {
   return {id: it.id, evento: it.evento, titulo: it.titulo || (ev ? ev.nome : ''), pergunta: it.pergunta, tipo: it.tipo,
           opcoes: opcoesDe(it), status: it.status, estilo: it.estilo || 'Claro',
-          eventoNome: ev ? ev.nome : '', cliente: ev ? ev.cliente : ''};
+          eventoNome: ev ? ev.nome : '', cliente: ev ? ev.cliente : '', pedeEmail: !!ev && ev.enviar_participantes === 'sim'};
 }
 
 // ============================================================ ações públicas
@@ -158,7 +160,30 @@ function acaoSequencia(req) {
   var ev = acharEvento(String(req.e || ''));
   if (!ev) return {ok: false, erro: 'nao_encontrado'};
   var its = interacoesDe(ev.id).filter(function (i) { return i.status === 'Ativa'; }).map(function (i) { return publica(i, ev); });
-  return {ok: true, evento: {id: ev.id, nome: ev.nome, cliente: ev.cliente}, interacoes: its};
+  return {ok: true, evento: {id: ev.id, nome: ev.nome, cliente: ev.cliente, pedeEmail: ev.enviar_participantes === 'sim'}, interacoes: its};
+}
+
+function sim(v, padrao) { return v === '' || v == null ? padrao : v === 'sim'; }
+function querContratantes(ev) { return sim(ev.enviar_contratantes, true); }
+function querParticipantes(ev) { return sim(ev.enviar_participantes, false); }
+function contatosDe(eid) { return ler('Contatos').filter(function (c) { return c.evento === eid; }); }
+
+// O participante deixa o e-mail para receber o relatório; se o relatório já saiu, recebe na hora.
+function acaoContato(req) {
+  var ev = acharEvento(String(req.e || ''));
+  if (!ev || !querParticipantes(ev)) return {ok: false, erro: 'indisponivel'};
+  var m = normalizarEmails(req.email)[0];
+  if (!m) return {ok: false, erro: 'email'};
+  var trava = LockService.getScriptLock(); trava.waitLock(20000);
+  var c;
+  try {
+    c = contatosDe(ev.id).filter(function (x) { return x.email === m; })[0];
+    if (!c) { inserir('Contatos', {data: agora(), evento: ev.id, email: m, enviado_em: ''}); c = contatosDe(ev.id).filter(function (x) { return x.email === m; })[0]; }
+  } finally { trava.releaseLock(); }
+  if (ev.enviado_em && ev.pdf && !c.enviado_em) {
+    try { enviarParticipantes(ev, [c], null, arquivoPDF(ev)); } catch (x) { console.error(x); }
+  }
+  return {ok: true};
 }
 
 function validar(it, r) {
@@ -250,7 +275,8 @@ function acaoGatilho(req) {
   var dados = dadosRelatorio(ev);
   var minimo = Number(ev.minimo) || 10;
   if (dados.pessoas < minimo) return {ok: true, situacao: 'poucas_respostas', pessoas: dados.pessoas, minimo: minimo};
-  if (!destinatarios(ev).length) return {ok: true, situacao: 'sem_destinatarios'};
+  var temContr = querContratantes(ev) && destinatarios(ev).length, temPart = querParticipantes(ev) && contatosDe(ev.id).length;
+  if (!temContr && !temPart) return {ok: true, situacao: 'sem_destinatarios'};
   var fila = JSON.parse(props().getProperty('FILA') || '[]');
   if (fila.indexOf(ev.id) < 0) fila.push(ev.id);
   props().setProperty('FILA', JSON.stringify(fila));
@@ -288,7 +314,8 @@ function acaoEstado() {
       return {id: e.id, nome: e.nome, cliente: e.cliente, data: e.data, compromisso: e.compromisso, destinatarios: e.destinatarios,
               contexto: e.contexto, minimo: Number(e.minimo) || 10, status: e.status || 'Rascunho', chave: e.chave,
               enviado_em: e.enviado_em, pdf: e.pdf, apresentacao: e.apresentacao, criado: e.criado,
-              pessoas: Object.keys(pess[e.id] || {}).length,
+              pessoas: Object.keys(pess[e.id] || {}).length, contatos: contatosDe(e.id).length,
+              enviar_contratantes: querContratantes(e), enviar_participantes: querParticipantes(e),
               interacoes: lista.map(function (i) { var o = publica(i, e); o.ordem = Number(i.ordem) || 0; o.respostas = cont[i.id] || 0; return o; }),
               envios: envios.filter(function (x) { return x.evento === e.id; }).map(function (x) { return {data: x.data, versao: x.versao, destinatarios: x.destinatarios, pdf: x.pdf, apresentacao: x.apresentacao, resultado: x.resultado}; })};
     })
@@ -301,6 +328,9 @@ function acaoSalvarEvento(req) {
   ['nome', 'cliente', 'data', 'compromisso', 'contexto', 'status'].forEach(function (c) { if (d[c] != null) ev[c] = seguro(d[c], c === 'contexto' ? 3000 : 300); });
   if (d.destinatarios != null) ev.destinatarios = normalizarEmails(d.destinatarios).join(', ');
   if (d.minimo != null) ev.minimo = Math.max(1, Math.min(500, Number(d.minimo) || 10));
+  if (d.enviar_contratantes != null) ev.enviar_contratantes = d.enviar_contratantes ? 'sim' : 'nao';
+  if (d.enviar_participantes != null) ev.enviar_participantes = d.enviar_participantes ? 'sim' : 'nao';
+  if (novo) { ev.enviar_contratantes = ev.enviar_contratantes || 'sim'; ev.enviar_participantes = ev.enviar_participantes || 'nao'; }
   if (novo) inserir('Eventos', ev); else atualizar('Eventos', ev);
   return {ok: true, id: ev.id};
 }
@@ -368,7 +398,7 @@ function acaoResetar(req) {
   var ids = req.tipo === 'interacao' ? [req.id] : interacoesDe(req.id).map(function (i) { return i.id; });
   var n = manterLinhas('Respostas', function (r) { return ids.indexOf(r.interacao) < 0; });
   ids.forEach(function (id) { CacheService.getScriptCache().remove('p_' + id); });
-  if (req.tipo === 'evento') { var ev = acharEvento(req.id); if (ev) { ev.enviado_em = ''; atualizar('Eventos', ev); } }
+  if (req.tipo === 'evento') { var ev = acharEvento(req.id); if (ev) { ev.enviado_em = ''; atualizar('Eventos', ev); } manterLinhas('Contatos', function (c) { return c.evento !== req.id; }); }
   return {ok: true, removidas: n};
 }
 
@@ -896,16 +926,38 @@ function gerarEEnviar(ev, opc) {
   var pdf = exportarPDF(apres.id, apres.nome);
   ev = acharEvento(ev.id); ev.pdf = pdf.url; ev.apresentacao = apres.url; atualizar('Eventos', ev);
   if (!opc.enviar) { registrarEnvio(ev, opc.revisado ? 'prévia revisada' : 'prévia', [], pdf.url, apres.url, 'gerado'); return {ok: true, situacao: 'previa', pdf: pdf.url, apresentacao: apres.url}; }
-  var para = destinatarios(ev);
-  if (!para.length) return {ok: false, erro: 'sem_destinatarios', pdf: pdf.url, apresentacao: apres.url};
+  var para = querContratantes(ev) ? destinatarios(ev) : [], parts = querParticipantes(ev) ? contatosDe(ev.id) : [];
+  if (!para.length && !parts.length) return {ok: false, erro: 'sem_destinatarios', pdf: pdf.url, apresentacao: apres.url};
   if (!tx) tx = {email: {assunto: 'Relatório · ' + ev.nome, abertura: 'Segue a versão revisada do relatório, com os ajustes feitos pela consultoria.', pontos: [], fechamento: 'Fico à disposição.'}};
   var dono = Session.getEffectiveUser().getEmail();
   var assunto = (opc.revisado ? 'Versão revisada · ' : '') + (tx.email.assunto || ('Relatório · ' + ev.nome));
-  MailApp.sendEmail({to: para.join(','), bcc: dono, replyTo: dono, name: 'Gino Terentim', subject: assunto,
-                     htmlBody: emailHtml(ev, dados, tx, opc.revisado), body: emailTexto(ev, tx), attachments: [pdf.blob]});
+  if (para.length) MailApp.sendEmail({to: para.join(','), bcc: dono, replyTo: dono, name: 'Gino Terentim', subject: assunto,
+                     htmlBody: emailHtml(ev, tx, opc.revisado, false), body: emailTexto(ev, tx, false), attachments: [pdf.blob]});
+  var nPart = parts.length ? enviarParticipantes(ev, parts, tx, pdf.blob, opc.revisado) : 0;
   ev = acharEvento(ev.id); ev.enviado_em = agora(); atualizar('Eventos', ev);
-  registrarEnvio(ev, opc.revisado ? 'revisada' : 'automática', para, pdf.url, apres.url, 'enviado');
-  return {ok: true, situacao: 'enviado', para: para, pdf: pdf.url, apresentacao: apres.url};
+  registrarEnvio(ev, (opc.revisado ? 'revisada' : 'automática') + (nPart ? ' · ' + nPart + ' participantes' : ''), para, pdf.url, apres.url, 'enviado');
+  return {ok: true, situacao: 'enviado', para: para, participantes: nPart, pdf: pdf.url, apresentacao: apres.url};
+}
+
+// Participantes recebem em cópia oculta, em lotes, para que ninguém veja o e-mail de outra pessoa.
+function enviarParticipantes(ev, contatos, tx, blob, revisado) {
+  tx = tx || {email: {pontos: []}};
+  var dono = Session.getEffectiveUser().getEmail(), lista = contatos.map(function (c) { return c.email; }), n = 0;
+  for (var i = 0; i < lista.length; i += 40) {
+    var lote = lista.slice(i, i + 40);
+    MailApp.sendEmail({to: dono, bcc: lote.join(','), replyTo: dono, name: 'Gino Terentim',
+                       subject: (revisado ? 'Versão revisada · ' : '') + 'Relatório da palestra · ' + ev.nome,
+                       htmlBody: emailHtml(ev, tx, revisado, true), body: emailTexto(ev, tx, true), attachments: [blob]});
+    n += lote.length;
+  }
+  var marcar = {}; lista.forEach(function (m) { marcar[m] = 1; });
+  ler('Contatos').forEach(function (c) { if (c.evento === ev.id && marcar[c.email]) { c.enviado_em = agora(); atualizar('Contatos', c); } });
+  return n;
+}
+
+function arquivoPDF(ev) {
+  var m = String(ev.pdf || '').match(/\/d\/([^/]+)/);
+  return m ? DriveApp.getFileById(m[1]).getBlob() : null;
 }
 
 function registrarEnvio(ev, versao, para, pdf, apres, resultado) {
@@ -914,20 +966,24 @@ function registrarEnvio(ev, versao, para, pdf, apres, resultado) {
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
 
-function emailHtml(ev, dados, tx, revisado) {
+function emailHtml(ev, tx, revisado, participante) {
   var e = tx.email || {}, pontos = (e.pontos || []).map(function (p) { return '<li style="margin:0 0 8px">' + esc(p) + '</li>'; }).join('');
+  var abertura = participante ? 'Obrigado por participar da palestra ' + ev.nome + (ev.cliente ? ' (' + ev.cliente + ')' : '') + '. Como combinado no aplicativo, segue o relatório com o retrato das respostas da plateia, sem identificação de ninguém.' : (e.abertura || '');
+  var fechamento = participante ? 'Que ele ajude a transformar a conversa de hoje em uma primeira ação amanhã.' : (e.fechamento || '');
+  var nota = participante ? '<p style="font-size:11px;color:#8A7D72;margin:8px 0 0">Você recebeu esta mensagem porque informou o seu e-mail no aplicativo da palestra, apenas para receber este relatório.</p>' : '';
   return '<div style="font-family:Poppins,Arial,sans-serif;color:#2A211C;max-width:620px">' +
     '<div style="background:#1B1512;padding:18px 22px;border-radius:8px 8px 0 0"><img src="' + IMG + 'logo-gt-mark.png" width="34" height="34" style="vertical-align:middle">' +
     '<span style="color:#FBEEE5;font-weight:700;letter-spacing:2px;font-size:12px;margin-left:10px;vertical-align:middle">GINO TERENTIM</span>' +
-    '<div style="color:#E5662C;font-weight:700;font-size:20px;margin-top:14px">' + esc(revisado ? 'Versão revisada do relatório' : 'Relatório da interação com a plateia') + '</div>' +
-    '<div style="color:#C9A24D;font-size:12px;margin-top:4px">' + esc(ev.nome) + ' · ' + esc(ev.cliente || '') + '</div></div>' +
+    '<div style="color:#E5662C;font-weight:700;font-size:20px;margin-top:14px">' + esc(revisado ? 'Versão revisada do relatório' : (participante ? 'O relatório da palestra' : 'Relatório da interação com a plateia')) + '</div>' +
+    '<div style="color:#C9A24D;font-size:12px;margin-top:4px">' + esc(ev.nome) + (ev.cliente ? ' · ' + esc(ev.cliente) : '') + '</div></div>' +
     '<div style="background:#F6F2EC;padding:20px 22px;border-radius:0 0 8px 8px;font-size:14px;line-height:1.6">' +
-    '<p style="margin:0 0 12px">' + esc(e.abertura || '') + '</p>' + (pontos ? '<ul style="padding-left:18px;margin:0 0 12px">' + pontos + '</ul>' : '') +
-    '<p style="margin:0 0 12px">' + esc(e.fechamento || '') + '</p>' +
+    '<p style="margin:0 0 12px">' + esc(abertura) + '</p>' + (pontos ? '<ul style="padding-left:18px;margin:0 0 12px">' + pontos + '</ul>' : '') +
+    '<p style="margin:0 0 12px">' + esc(fechamento) + '</p>' +
     '<p style="margin:0 0 4px">Um abraço,<br><b>Gino Terentim</b></p>' +
-    '<p style="font-size:11px;color:#8A7D72;margin:16px 0 0;border-top:1px solid #E3DAD0;padding-top:10px">' + esc(AVISO_IA) + '</p></div></div>';
+    '<p style="font-size:11px;color:#8A7D72;margin:16px 0 0;border-top:1px solid #E3DAD0;padding-top:10px">' + esc(AVISO_IA) + '</p>' + nota + '</div></div>';
 }
-function emailTexto(ev, tx) {
+function emailTexto(ev, tx, participante) {
   var e = tx.email || {};
-  return [e.abertura || ''].concat((e.pontos || []).map(function (p) { return '• ' + p; })).concat([e.fechamento || '', '', 'Um abraço,', 'Gino Terentim', '', AVISO_IA]).join('\n');
+  var abertura = participante ? 'Obrigado por participar da palestra ' + ev.nome + '. Segue o relatório com o retrato das respostas da plateia, sem identificação de ninguém.' : (e.abertura || '');
+  return [abertura].concat((e.pontos || []).map(function (p) { return '• ' + p; })).concat([participante ? '' : (e.fechamento || ''), '', 'Um abraço,', 'Gino Terentim', '', AVISO_IA]).join('\n');
 }

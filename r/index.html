@@ -56,6 +56,11 @@ nav{position:fixed;left:0;right:0;bottom:0;padding:.9em 1.2em calc(.9em + env(sa
 .oculto{display:none!important}
 .erro{background:#FBE3D6;color:#B04A1C;border-radius:.8em;padding:.8em 1em;margin-top:1em;font-size:.9em}
 .aviso{text-align:center;padding-top:3em;color:var(--body)}
+.email{margin:2em auto 0;max-width:24em;text-align:left;background:var(--card);border:1.5px solid var(--rule);border-radius:1em;padding:1.1em 1.1em 1.2em}
+.email h3{margin:0 0 .3em;font-size:1.05em}
+.email p{margin:0 0 .8em;font-size:.86em;color:var(--body)}
+.email input{width:100%;font:inherit;font-size:1.05em;border:1.5px solid var(--rule);border-radius:1em;padding:.8em 1em;background:#fff;color:var(--ink);outline:none}
+.email input:focus{border-color:var(--orange)}
 .passo{font-size:.72em;letter-spacing:.18em;font-weight:700;color:var(--orange);text-transform:uppercase;margin:.2em 0 .3em}
 </style>
 </head>
@@ -147,6 +152,27 @@ function agradecer() {
   const outra = CFG.tipo === "nuvem" || CFG.tipo === "aberta";
   $("#area").innerHTML = `<div class="fim"><div class="ok">${CHECK}</div><h2>Resposta enviada.</h2><p>Obrigado. Acompanhe o resultado no telão.</p>${outra ? '<p><button class="opc" id="outra" style="justify-content:center;max-width:16em;margin:1.4em auto 0">Enviar outra resposta</button></p>' : ""}</div>`;
   if (outra) $("#outra").onclick = () => montar();
+  pedirEmail();
+}
+function pedirEmail() {
+  const ev = CFG.evento, k = "pulso_email_" + ev;
+  let ja = false; try { ja = !!localStorage.getItem(k); } catch (e) {}
+  if (!CFG.pedeEmail || ja) return;
+  $(".fim").insertAdjacentHTML("beforeend", `<div class="email" id="boxEmail"><h3>Quer receber o relatório da palestra?</h3>
+    <p>Deixe o seu e-mail e o relatório chega assim que a dinâmica terminar. É opcional e serve só para este envio; as suas respostas continuam anônimas.</p>
+    <input type="email" id="email" placeholder="seu@email.com" autocomplete="email" inputmode="email">
+    <button class="opc" id="querEmail" style="justify-content:center;background:var(--orange);border-color:var(--orange);color:#fff;font-weight:700;margin-top:.7em">Quero receber</button>
+    <div id="erroEmail" class="erro oculto"></div></div>`);
+  $("#querEmail").onclick = async () => {
+    const m = $("#email").value.trim(), e = $("#erroEmail"); e.classList.add("oculto");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m)) { e.textContent = "Confira o e-mail."; e.classList.remove("oculto"); return; }
+    $("#querEmail").disabled = true; $("#querEmail").textContent = "Enviando…";
+    for (let t = 0; t < 3; t++) {
+      try { const j = await chamar({acao: "contato", e: ev, email: m}); if (j.ok) { try { localStorage.setItem(k, "1"); } catch (x) {} $("#boxEmail").innerHTML = '<h3>Combinado.</h3><p>O relatório chega no seu e-mail assim que a dinâmica terminar.</p>'; return; } } catch (x) {}
+      await new Promise(r => setTimeout(r, 1200 * (t + 1)));
+    }
+    e.textContent = "A conexão falhou. Toque de novo."; e.classList.remove("oculto"); $("#querEmail").disabled = false; $("#querEmail").textContent = "Quero receber";
+  };
 }
 $("#enviar").onclick = async () => {
   if (!pronto()) return;
