@@ -1,0 +1,933 @@
+/**
+ * Pulso · interação ao vivo com a plateia (Gino Terentim · Rethinking Learning)
+ * Serviço único: eventos, interações, respostas, painel agregado, administração,
+ * convidados da agenda, relatório em Google Slides (PDF) e envio por e-mail.
+ *
+ * Implantação: Implantar > Nova implantação > App da Web; executar como: eu; acesso: qualquer pessoa.
+ * Primeira vez: executar a função configurar() no editor e autorizar; o token de administração aparece no registro.
+ */
+var VERSAO = '2026-12-10';
+var BASE = 'https://ginoterentimjr.github.io/pulso/';
+var IMG = BASE + 'img/relatorio/';
+var MODELO_IA = 'claude-sonnet-5-5';
+var MODELO_IA_RESERVA = 'claude-haiku-5-5';
+var TIPOS = ['multipla', 'varias', 'nuvem', 'escala5', 'escala10', 'aberta', 'ranking'];
+var NOME_TIPO = {multipla: 'Múltipla escolha', varias: 'Várias escolhas', nuvem: 'Nuvem de palavras', escala5: 'Escala de 1 a 5',
+                 escala10: 'Escala de 0 a 10', aberta: 'Pergunta aberta', ranking: 'Ranking'};
+var CAB = {
+  Eventos: ['id', 'nome', 'cliente', 'data', 'compromisso', 'destinatarios', 'contexto', 'minimo', 'status', 'chave', 'enviado_em', 'pdf', 'apresentacao', 'criado'],
+  Interacoes: ['id', 'evento', 'ordem', 'titulo', 'pergunta', 'tipo', 'opcoes', 'status', 'estilo', 'criado'],
+  Respostas: ['data', 'interacao', 'aparelho', 'resposta'],
+  Envios: ['data', 'evento', 'versao', 'destinatarios', 'pdf', 'apresentacao', 'resultado']
+};
+var AVISO_IA = 'Texto gerado por inteligência artificial durante a palestra, a partir das respostas anônimas da plateia, e pode conter imprecisões. ' +
+  'A consultoria revisará este relatório e encaminhará eventuais correções; se identificar algo a ajustar, o cliente também pode solicitar.';
+
+// ============================================================ entrada
+function doGet() { return saida({ok: true, servico: 'pulso', versao: VERSAO}); }
+
+function doPost(e) {
+  var req = {};
+  try { req = JSON.parse(e.postData.contents || '{}'); } catch (x) { return saida({ok: false, erro: 'json'}); }
+  try {
+    var a = req.acao;
+    if (a === 'config') return saida(acaoConfig(req));
+    if (a === 'sequencia') return saida(acaoSequencia(req));
+    if (a === 'responder') return saida(acaoResponder(req));
+    if (a === 'painel') return saida(acaoPainel(req));
+    if (a === 'gatilho') return saida(acaoGatilho(req));
+    if (!admin(req)) return saida({ok: false, erro: 'acesso'});
+    if (a === 'estado') return saida(acaoEstado());
+    if (a === 'salvar_evento') return saida(acaoSalvarEvento(req));
+    if (a === 'salvar_interacao') return saida(acaoSalvarInteracao(req));
+    if (a === 'ordenar') return saida(acaoOrdenar(req));
+    if (a === 'excluir') return saida(acaoExcluir(req));
+    if (a === 'duplicar') return saida(acaoDuplicar(req));
+    if (a === 'resetar') return saida(acaoResetar(req));
+    if (a === 'convidados') return saida(acaoConvidados(req));
+    if (a === 'relatorio') return saida(acaoRelatorio(req));
+    if (a === 'chave_ia') return saida(acaoChaveIA(req));
+    return saida({ok: false, erro: 'acao'});
+  } catch (x) {
+    console.error(x && x.stack || x);
+    return saida({ok: false, erro: 'falha', detalhe: String(x && x.message || x)});
+  }
+}
+
+function saida(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function props() { return PropertiesService.getScriptProperties(); }
+function admin(req) { var t = props().getProperty('ADMIN'); return !!t && req.token === t; }
+function agora() { return Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm:ss'); }
+function seguro(v, n) { v = String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n || 300); return /^[=+\-@]/.test(v) ? "'" + v : v; }
+function aleatorio(n, alfabeto) {
+  alfabeto = alfabeto || 'abcdefghjkmnpqrstuvwxyz23456789'; var s = '';
+  for (var i = 0; i < n; i++) s += alfabeto.charAt(Math.floor(Math.random() * alfabeto.length));
+  return s;
+}
+function slug(t) {
+  return String(t || 'evento').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'evento';
+}
+
+// ============================================================ configuração inicial
+function configurar() {
+  var p = props();
+  if (!p.getProperty('ADMIN')) p.setProperty('ADMIN', aleatorio(24, 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'));
+  planilha(); pasta();
+  console.log('Token de administração do Pulso: ' + p.getProperty('ADMIN'));
+  console.log('Planilha: ' + planilha().getUrl());
+  console.log('Pasta dos relatórios: ' + pasta().getUrl());
+  return p.getProperty('ADMIN');
+}
+
+function planilha() {
+  var p = props(), id = p.getProperty('PLANILHA'), ss = null;
+  if (id) { try { ss = SpreadsheetApp.openById(id); } catch (x) { ss = null; } }
+  if (!ss) {
+    ss = SpreadsheetApp.create('Pulso · Dados');
+    p.setProperty('PLANILHA', ss.getId());
+    try { DriveApp.getFileById(ss.getId()).moveTo(pasta()); } catch (x) {}
+  }
+  return ss;
+}
+
+function pasta() {
+  var p = props(), id = p.getProperty('PASTA');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (x) {} }
+  var f = DriveApp.createFolder('Pulso · Relatórios');
+  p.setProperty('PASTA', f.getId());
+  return f;
+}
+
+// ============================================================ planilha
+function aba(nome) {
+  var ss = planilha(), a = ss.getSheetByName(nome);
+  if (!a) {
+    a = ss.getSheetByName('Página1') || ss.getSheetByName('Sheet1');
+    if (a && a.getLastRow() === 0 && nome === 'Eventos') a.setName(nome); else a = ss.insertSheet(nome);
+    a.getRange(1, 1, 1, CAB[nome].length).setValues([CAB[nome]]).setFontWeight('bold').setBackground('#2A211C').setFontColor('#FBEEE5');
+    a.setFrozenRows(1);
+  }
+  return a;
+}
+
+function ler(nome) {
+  var a = aba(nome), n = a.getLastRow(), cab = CAB[nome];
+  if (n < 2) return [];
+  var v = a.getRange(2, 1, n - 1, cab.length).getValues();
+  return v.map(function (r, i) {
+    var o = {_linha: i + 2};
+    cab.forEach(function (c, j) { o[c] = r[j] instanceof Date ? Utilities.formatDate(r[j], 'America/Sao_Paulo', 'yyyy-MM-dd') : r[j]; });
+    return o;
+  });
+}
+
+function linha(nome, o) { return CAB[nome].map(function (c) { return o[c] == null ? '' : o[c]; }); }
+function inserir(nome, o) { aba(nome).appendRow(linha(nome, o)); }
+function atualizar(nome, o) { aba(nome).getRange(o._linha, 1, 1, CAB[nome].length).setValues([linha(nome, o)]); }
+
+function manterLinhas(nome, manter) {
+  var a = aba(nome), todos = ler(nome), fica = todos.filter(manter);
+  if (fica.length === todos.length) return 0;
+  if (todos.length) a.getRange(2, 1, todos.length, CAB[nome].length).clearContent();
+  if (fica.length) a.getRange(2, 1, fica.length, CAB[nome].length).setValues(fica.map(function (o) { return linha(nome, o); }));
+  return todos.length - fica.length;
+}
+
+function acharEvento(id) { return ler('Eventos').filter(function (e) { return e.id === id; })[0] || null; }
+function acharInteracao(id) { return ler('Interacoes').filter(function (i) { return i.id === id; })[0] || null; }
+function interacoesDe(eid) {
+  return ler('Interacoes').filter(function (i) { return i.evento === eid; })
+    .sort(function (a, b) { return (Number(a.ordem) || 0) - (Number(b.ordem) || 0); });
+}
+function opcoesDe(it) { try { var o = JSON.parse(it.opcoes || '[]'); return Array.isArray(o) ? o : []; } catch (x) { return []; } }
+
+function publica(it, ev) {
+  return {id: it.id, evento: it.evento, titulo: it.titulo || (ev ? ev.nome : ''), pergunta: it.pergunta, tipo: it.tipo,
+          opcoes: opcoesDe(it), status: it.status, estilo: it.estilo || 'Claro',
+          eventoNome: ev ? ev.nome : '', cliente: ev ? ev.cliente : ''};
+}
+
+// ============================================================ ações públicas
+function acaoConfig(req) {
+  var it = acharInteracao(String(req.i || ''));
+  if (!it) return {ok: false, erro: 'nao_encontrada'};
+  return {ok: true, interacao: publica(it, acharEvento(it.evento))};
+}
+
+function acaoSequencia(req) {
+  var ev = acharEvento(String(req.e || ''));
+  if (!ev) return {ok: false, erro: 'nao_encontrado'};
+  var its = interacoesDe(ev.id).filter(function (i) { return i.status === 'Ativa'; }).map(function (i) { return publica(i, ev); });
+  return {ok: true, evento: {id: ev.id, nome: ev.nome, cliente: ev.cliente}, interacoes: its};
+}
+
+function validar(it, r) {
+  var op = opcoesDe(it), t = it.tipo, n = op.length;
+  if (t === 'multipla') { r = Number(r); return r >= 0 && r < n && Math.floor(r) === r ? r : null; }
+  if (t === 'varias') { if (!Array.isArray(r)) return null; r = r.map(Number).filter(function (x, i, a) { return x >= 0 && x < n && a.indexOf(x) === i; }); return r.length ? r : null; }
+  if (t === 'ranking') { if (!Array.isArray(r) || r.length !== n) return null; r = r.map(Number); var ok = r.slice().sort(function (a, b) { return a - b; }).every(function (x, i) { return x === i; }); return ok ? r : null; }
+  if (t === 'escala5') { r = Number(r); return r >= 1 && r <= 5 && Math.floor(r) === r ? r : null; }
+  if (t === 'escala10') { r = Number(r); return r >= 0 && r <= 10 && Math.floor(r) === r ? r : null; }
+  if (t === 'nuvem') { if (!Array.isArray(r)) return null; r = r.map(function (p) { return seguro(p, 30).replace(/^'/, ''); }).filter(Boolean).slice(0, 3); return r.length ? r : null; }
+  if (t === 'aberta') { r = seguro(r, 400).replace(/^'/, ''); return r.length > 1 ? r : null; }
+  return null;
+}
+
+function acaoResponder(req) {
+  var it = acharInteracao(String(req.i || ''));
+  if (!it) return {ok: false, erro: 'nao_encontrada'};
+  if (it.status !== 'Ativa') return {ok: false, erro: 'encerrada'};
+  var ap = seguro(req.aparelho, 80);
+  var r = validar(it, req.resposta);
+  if (!ap || r === null) return {ok: false, erro: 'dados'};
+  var multiplas = it.tipo === 'nuvem' || it.tipo === 'aberta';
+  var trava = LockService.getScriptLock(); trava.waitLock(20000);
+  try {
+    var a = aba('Respostas'), nova = {data: agora(), interacao: it.id, aparelho: ap, resposta: JSON.stringify(r)};
+    if (multiplas) {
+      var minhas = ler('Respostas').filter(function (x) { return x.interacao === it.id && x.aparelho === ap; });
+      if (minhas.length >= 5) return {ok: false, erro: 'limite'};
+      inserir('Respostas', nova);
+    } else {
+      var ja = ler('Respostas').filter(function (x) { return x.interacao === it.id && x.aparelho === ap; })[0];
+      if (ja) { nova._linha = ja._linha; atualizar('Respostas', nova); } else inserir('Respostas', nova);
+    }
+  } finally { trava.releaseLock(); }
+  CacheService.getScriptCache().remove('p_' + it.id);
+  return {ok: true};
+}
+
+function agregar(it, linhas) {
+  var op = opcoesDe(it), t = it.tipo, d = {ok: true, tipo: t, total: 0};
+  var rs = linhas.map(function (x) { try { return {ap: x.aparelho, r: JSON.parse(x.resposta)}; } catch (e) { return null; } }).filter(Boolean);
+  var pessoas = {}; rs.forEach(function (x) { pessoas[x.ap] = 1; });
+  d.pessoas = Object.keys(pessoas).length;
+  if (t === 'multipla' || t === 'varias') {
+    d.contagens = op.map(function () { return 0; });
+    rs.forEach(function (x) { [].concat(x.r).forEach(function (i) { if (d.contagens[i] != null) d.contagens[i]++; }); });
+    d.total = rs.length;
+  } else if (t === 'ranking') {
+    d.pontos = op.map(function () { return 0; });
+    rs.forEach(function (x) { x.r.forEach(function (oi, pos) { if (d.pontos[oi] != null) d.pontos[oi] += op.length - pos; }); });
+    d.total = rs.length;
+  } else if (t === 'escala5' || t === 'escala10') {
+    var ini = t === 'escala5' ? 1 : 0, fim = t === 'escala5' ? 5 : 10, soma = 0;
+    d.dist = []; for (var v = ini; v <= fim; v++) d.dist.push(0);
+    rs.forEach(function (x) { d.dist[x.r - ini]++; soma += x.r; });
+    d.total = rs.length; d.media = d.total ? Math.round(soma / d.total * 10) / 10 : 0;
+    if (t === 'escala10' && d.total) {
+      var pro = d.dist.slice(9).reduce(sum, 0), det = d.dist.slice(0, 7).reduce(sum, 0);
+      d.nps = Math.round((pro - det) / d.total * 100);
+    }
+  } else if (t === 'nuvem') {
+    var cont = {}, forma = {};
+    rs.forEach(function (x) { x.r.forEach(function (p) { var k = p.toLowerCase().trim(); if (!k) return; cont[k] = (cont[k] || 0) + 1; if (!forma[k]) forma[k] = p.trim(); }); });
+    d.palavras = Object.keys(cont).map(function (k) { return [forma[k], cont[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 80);
+    d.total = rs.length;
+  } else if (t === 'aberta') {
+    d.notas = rs.map(function (x) { return x.r; }).reverse();
+    d.total = rs.length;
+  }
+  return d;
+}
+function sum(a, b) { return a + b; }
+
+function acaoPainel(req) {
+  var id = String(req.i || ''), c = CacheService.getScriptCache(), k = 'p_' + id, guardado = c.get(k);
+  if (guardado) return JSON.parse(guardado);
+  var it = acharInteracao(id);
+  if (!it) return {ok: false, erro: 'nao_encontrada'};
+  var d = agregar(it, ler('Respostas').filter(function (x) { return x.interacao === id; }));
+  try { c.put(k, JSON.stringify(d), 3); } catch (x) {}
+  return d;
+}
+
+// O suplemento do PowerPoint chama o gatilho quando o slide de envio aparece.
+function acaoGatilho(req) {
+  var ev = acharEvento(String(req.e || ''));
+  if (!ev || !ev.chave || req.chave !== ev.chave) return {ok: false, erro: 'acesso'};
+  if (ev.enviado_em) return {ok: true, situacao: 'ja_enviado', em: ev.enviado_em};
+  var dados = dadosRelatorio(ev);
+  var minimo = Number(ev.minimo) || 10;
+  if (dados.pessoas < minimo) return {ok: true, situacao: 'poucas_respostas', pessoas: dados.pessoas, minimo: minimo};
+  if (!destinatarios(ev).length) return {ok: true, situacao: 'sem_destinatarios'};
+  var fila = JSON.parse(props().getProperty('FILA') || '[]');
+  if (fila.indexOf(ev.id) < 0) fila.push(ev.id);
+  props().setProperty('FILA', JSON.stringify(fila));
+  ScriptApp.newTrigger('processarFila').timeBased().after(2000).create();
+  return {ok: true, situacao: 'agendado', pessoas: dados.pessoas};
+}
+
+function processarFila() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'processarFila') ScriptApp.deleteTrigger(t); });
+  var trava = LockService.getScriptLock(); if (!trava.tryLock(5000)) return;
+  try {
+    var fila = JSON.parse(props().getProperty('FILA') || '[]');
+    props().setProperty('FILA', '[]');
+    fila.forEach(function (id) {
+      var ev = acharEvento(id);
+      if (ev && !ev.enviado_em) { try { gerarEEnviar(ev, {enviar: true}); } catch (x) { registrarEnvio(ev, 'falha', [], null, null, String(x && x.message || x)); } }
+    });
+  } finally { trava.releaseLock(); }
+}
+
+// ============================================================ administração
+function acaoEstado() {
+  var evs = ler('Eventos'), its = ler('Interacoes'), rs = ler('Respostas'), envios = ler('Envios');
+  var cont = {}, pess = {};
+  rs.forEach(function (r) { cont[r.interacao] = (cont[r.interacao] || 0) + 1; });
+  var porEvento = {};
+  its.forEach(function (i) { (porEvento[i.evento] = porEvento[i.evento] || []).push(i); });
+  var mapaIt = {}; its.forEach(function (i) { mapaIt[i.id] = i.evento; });
+  rs.forEach(function (r) { var e = mapaIt[r.interacao]; if (e) { (pess[e] = pess[e] || {})[r.aparelho] = 1; } });
+  return {
+    ok: true, versao: VERSAO, temChaveIA: !!props().getProperty('ANTHROPIC'), dono: Session.getEffectiveUser().getEmail(),
+    planilha: planilha().getUrl(), pastaRelatorios: pasta().getUrl(),
+    eventos: evs.map(function (e) {
+      var lista = (porEvento[e.id] || []).sort(function (a, b) { return (Number(a.ordem) || 0) - (Number(b.ordem) || 0); });
+      return {id: e.id, nome: e.nome, cliente: e.cliente, data: e.data, compromisso: e.compromisso, destinatarios: e.destinatarios,
+              contexto: e.contexto, minimo: Number(e.minimo) || 10, status: e.status || 'Rascunho', chave: e.chave,
+              enviado_em: e.enviado_em, pdf: e.pdf, apresentacao: e.apresentacao, criado: e.criado,
+              pessoas: Object.keys(pess[e.id] || {}).length,
+              interacoes: lista.map(function (i) { var o = publica(i, e); o.ordem = Number(i.ordem) || 0; o.respostas = cont[i.id] || 0; return o; }),
+              envios: envios.filter(function (x) { return x.evento === e.id; }).map(function (x) { return {data: x.data, versao: x.versao, destinatarios: x.destinatarios, pdf: x.pdf, apresentacao: x.apresentacao, resultado: x.resultado}; })};
+    })
+  };
+}
+
+function acaoSalvarEvento(req) {
+  var d = req.evento || {}, ev = d.id ? acharEvento(d.id) : null, novo = !ev;
+  if (novo) ev = {id: slug(d.nome) + '-' + aleatorio(4), criado: agora(), status: 'Rascunho', chave: aleatorio(12), minimo: 10};
+  ['nome', 'cliente', 'data', 'compromisso', 'contexto', 'status'].forEach(function (c) { if (d[c] != null) ev[c] = seguro(d[c], c === 'contexto' ? 3000 : 300); });
+  if (d.destinatarios != null) ev.destinatarios = normalizarEmails(d.destinatarios).join(', ');
+  if (d.minimo != null) ev.minimo = Math.max(1, Math.min(500, Number(d.minimo) || 10));
+  if (novo) inserir('Eventos', ev); else atualizar('Eventos', ev);
+  return {ok: true, id: ev.id};
+}
+
+function normalizarEmails(v) {
+  var lista = String(v || '').toLowerCase().match(/[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}/g) || [];
+  return lista.filter(function (x, i, a) { return a.indexOf(x) === i; });
+}
+function destinatarios(ev) { return normalizarEmails(ev.destinatarios); }
+
+function acaoSalvarInteracao(req) {
+  var d = req.interacao || {}, it = d.id ? acharInteracao(d.id) : null, novo = !it;
+  if (novo) {
+    if (!acharEvento(d.evento)) return {ok: false, erro: 'evento'};
+    it = {id: aleatorio(6), evento: d.evento, ordem: interacoesDe(d.evento).length + 1, criado: agora(), status: 'Rascunho', estilo: 'Claro'};
+  }
+  if (d.tipo != null) { if (TIPOS.indexOf(d.tipo) < 0) return {ok: false, erro: 'tipo'}; it.tipo = d.tipo; }
+  ['titulo', 'pergunta', 'status', 'estilo'].forEach(function (c) { if (d[c] != null) it[c] = seguro(d[c], c === 'pergunta' ? 300 : 120); });
+  if (d.opcoes != null) it.opcoes = JSON.stringify((Array.isArray(d.opcoes) ? d.opcoes : String(d.opcoes).split('\n')).map(function (o) { return seguro(o, 120).replace(/^'/, ''); }).filter(Boolean).slice(0, 12));
+  if (!it.tipo) it.tipo = 'multipla';
+  if (novo) inserir('Interacoes', it); else atualizar('Interacoes', it);
+  CacheService.getScriptCache().remove('p_' + it.id);
+  return {ok: true, id: it.id};
+}
+
+function acaoOrdenar(req) {
+  var ids = req.ids || [];
+  ler('Interacoes').forEach(function (i) { var k = ids.indexOf(i.id); if (i.evento === req.evento && k >= 0 && Number(i.ordem) !== k + 1) { i.ordem = k + 1; atualizar('Interacoes', i); } });
+  return {ok: true};
+}
+
+function acaoExcluir(req) {
+  if (req.tipo === 'interacao') {
+    manterLinhas('Respostas', function (r) { return r.interacao !== req.id; });
+    manterLinhas('Interacoes', function (i) { return i.id !== req.id; });
+  } else if (req.tipo === 'evento') {
+    var ids = interacoesDe(req.id).map(function (i) { return i.id; });
+    manterLinhas('Respostas', function (r) { return ids.indexOf(r.interacao) < 0; });
+    manterLinhas('Interacoes', function (i) { return i.evento !== req.id; });
+    manterLinhas('Eventos', function (e) { return e.id !== req.id; });
+  }
+  return {ok: true};
+}
+
+function acaoDuplicar(req) {
+  if (req.tipo === 'interacao') {
+    var it = acharInteracao(req.id); if (!it) return {ok: false, erro: 'nao_encontrada'};
+    var c = JSON.parse(JSON.stringify(it)); delete c._linha;
+    c.id = aleatorio(6); c.titulo = it.titulo; c.status = 'Rascunho'; c.ordem = interacoesDe(it.evento).length + 1; c.criado = agora();
+    inserir('Interacoes', c); return {ok: true, id: c.id};
+  }
+  var ev = acharEvento(req.id); if (!ev) return {ok: false, erro: 'nao_encontrado'};
+  var n = JSON.parse(JSON.stringify(ev)); delete n._linha;
+  n.id = slug(ev.nome) + '-' + aleatorio(4); n.nome = ev.nome + ' (cópia)'; n.status = 'Rascunho'; n.chave = aleatorio(12);
+  n.enviado_em = ''; n.pdf = ''; n.apresentacao = ''; n.criado = agora(); n.destinatarios = ''; n.compromisso = '';
+  inserir('Eventos', n);
+  interacoesDe(ev.id).forEach(function (i) {
+    var c = JSON.parse(JSON.stringify(i)); delete c._linha; c.id = aleatorio(6); c.evento = n.id; c.status = 'Rascunho'; c.criado = agora();
+    inserir('Interacoes', c);
+  });
+  return {ok: true, id: n.id};
+}
+
+function acaoResetar(req) {
+  var ids = req.tipo === 'interacao' ? [req.id] : interacoesDe(req.id).map(function (i) { return i.id; });
+  var n = manterLinhas('Respostas', function (r) { return ids.indexOf(r.interacao) < 0; });
+  ids.forEach(function (id) { CacheService.getScriptCache().remove('p_' + id); });
+  if (req.tipo === 'evento') { var ev = acharEvento(req.id); if (ev) { ev.enviado_em = ''; atualizar('Eventos', ev); } }
+  return {ok: true, removidas: n};
+}
+
+function acaoChaveIA(req) {
+  var v = String(req.valor || '').trim();
+  if (!v) { props().deleteProperty('ANTHROPIC'); return {ok: true, temChaveIA: false}; }
+  if (!/^sk-ant-/.test(v)) return {ok: false, erro: 'formato'};
+  props().setProperty('ANTHROPIC', v);
+  return {ok: true, temChaveIA: true};
+}
+
+// Convidados de um compromisso da agenda do dono do serviço.
+function acaoConvidados(req) {
+  var dono = Session.getEffectiveUser().getEmail().toLowerCase(), dominio = dono.split('@')[1];
+  var ini = req.data ? new Date(req.data + 'T00:00:00-03:00') : new Date();
+  var fim = new Date(ini.getTime() + (Number(req.dias) || 1) * 86400000);
+  if (!req.data) { ini = new Date(ini.getTime() - 30 * 86400000); fim = new Date(fim.getTime() + 120 * 86400000); }
+  var opc = req.termo ? {search: String(req.termo)} : {};
+  var evs = CalendarApp.getDefaultCalendar().getEvents(ini, fim, opc).slice(0, 25);
+  return {ok: true, compromissos: evs.map(function (e) {
+    var conv = e.getGuestList(true).map(function (g) { return String(g.getEmail()).toLowerCase(); })
+      .filter(function (m) { return m && m !== dono && m.split('@')[1] !== dominio && m.indexOf('calendar.google.com') < 0; });
+    return {id: e.getId(), titulo: e.getTitle(), inicio: Utilities.formatDate(e.getStartTime(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm'),
+            convidados: conv.filter(function (x, i, a) { return a.indexOf(x) === i; })};
+  })};
+}
+
+function acaoRelatorio(req) {
+  var ev = acharEvento(String(req.e || ''));
+  if (!ev) return {ok: false, erro: 'nao_encontrado'};
+  var r = gerarEEnviar(ev, {enviar: !!req.enviar, revisado: !!req.revisado});
+  return r;
+}
+
+// ============================================================ relatório: dados
+function dadosRelatorio(ev) {
+  var its = interacoesDe(ev.id), rs = ler('Respostas'), pessoas = {}, total = 0;
+  var lista = its.map(function (it) {
+    var minhas = rs.filter(function (x) { return x.interacao === it.id; });
+    minhas.forEach(function (x) { pessoas[x.aparelho] = 1; });
+    total += minhas.length;
+    return {it: it, opcoes: opcoesDe(it), agg: agregar(it, minhas)};
+  }).filter(function (x) { return x.agg.total > 0; });
+  return {interacoes: lista, pessoas: Object.keys(pessoas).length, respostas: total};
+}
+
+function resumoParaIA(ev, dados) {
+  return {
+    evento: ev.nome, cliente: ev.cliente, data: ev.data, contexto: ev.contexto,
+    pessoas: dados.pessoas, respostas: dados.respostas,
+    interacoes: dados.interacoes.map(function (x, k) {
+      var a = x.agg, o = {id: x.it.id, ordem: k + 1, tipo: NOME_TIPO[x.it.tipo], pergunta: x.it.pergunta, respostas: a.total};
+      if (a.contagens) o.resultado = x.opcoes.map(function (op, i) { return {opcao: op, votos: a.contagens[i], pct: a.total ? Math.round(a.contagens[i] / a.total * 100) : 0}; });
+      if (a.pontos) o.resultado = x.opcoes.map(function (op, i) { return {opcao: op, pontos: a.pontos[i]}; }).sort(function (p, q) { return q.pontos - p.pontos; });
+      if (a.dist) { o.media = a.media; o.distribuicao = a.dist; o.extremos = x.opcoes; if (a.nps != null) o.nps = a.nps; }
+      if (a.palavras) o.palavras = a.palavras.slice(0, 40);
+      if (a.notas) o.respostas_abertas = a.notas.slice(0, 80);
+      return o;
+    })
+  };
+}
+
+// ============================================================ relatório: texto pela IA
+var VETADAS = ['cruzar', 'cruzamento', 'mindset', 'zona de', 'ensaio', 'desperdício', 'desperdicio', 'autópsia', 'retardar', 'por cada', 'dono ', 'virar ', 'travar', 'puxar', 'botar', 'fatiar', 'chato'];
+
+function textoIA(ev, dados) {
+  var chave = props().getProperty('ANTHROPIC');
+  if (!chave) return textoPadrao(ev, dados);
+  var sistema = [
+    'Você escreve relatórios executivos para Gino Terentim (Rethinking Learning), consultor e palestrante brasileiro.',
+    'O relatório resume, logo após uma palestra, as respostas anônimas que a plateia deu no aplicativo Pulso, e será enviado ao cliente durante a própria palestra.',
+    'Escreva em português do Brasil, em registro executivo, elegante e preciso, de consultoria sóbria: frases afirmativas, densas de conteúdo, sem rebuscamento vazio.',
+    'Tom positivo e construtivo: descreva onde a organização pode ganhar (capacidade a ganhar, oportunidades), nunca culpe áreas nem julgue rotinas; não faça o leitor se sentir mal.',
+    'Nunca identifique pessoas: não cite nomes, não associe respostas abertas a áreas ou cargos quando isso permitir identificar alguém.',
+    'Regras de estilo obrigatórias: nunca use travessão (—); nunca use a construção "não é X, é Y" nem "X entrou, Y saiu"; nada de clichês de IA ("é importante ressaltar", "nesse sentido", "jornada transformadora", "desbloquear potencial");',
+    'não use as palavras: cruzar, cruzamento, mindset, zona, ensaio, desperdício, autópsia, retardar, "por cada", dono, virar, travar, puxar, botar, fatiar, chato; nada de afirmações infladas ou superlativos.',
+    'Títulos objetivos de consultoria, nunca metafóricos nem de manchete. Use os números reais fornecidos, sem inventar dados.',
+    'Toda recomendação traz um exemplo de aplicação, que você escreve como exemplo hipotético (o sistema já acrescenta o rótulo "Exemplo, apenas ilustrativo").',
+    'Responda somente com um objeto JSON válido, sem comentários e sem texto fora do JSON, respeitando os limites de caracteres indicados.'
+  ].join(' ');
+  var esquema = {
+    capa_titulo: ['primeira parte do título da capa, até 34 caracteres', 'fechamento do título, até 34 caracteres'],
+    capa_lede: 'até 260 caracteres',
+    visao_titulo: ['até 36 caracteres', 'até 40 caracteres'],
+    visao_lede: 'até 330 caracteres',
+    visao_grande: 'número de destaque curto, até 12 caracteres',
+    visao_legenda: 'até 90 caracteres',
+    destaques: [{numero: 'até 8 caracteres, por exemplo 63%', texto: 'até 64 caracteres'}],
+    leituras: [{id: 'id da interação', grande: 'número de destaque, até 10 caracteres', legenda: 'até 90 caracteres', titulo: ['até 34 caracteres', 'até 40 caracteres'],
+                texto: 'leitura do resultado, até 480 caracteres', citacoes: ['somente para perguntas abertas ou nuvens: até 4 respostas literais curtas e representativas, cada uma até 140 caracteres, sem dado que identifique alguém']}],
+    frentes_titulo: ['até 34 caracteres', 'até 40 caracteres'],
+    frentes: [{titulo: 'até 64 caracteres', texto: 'até 210 caracteres', exemplo: 'até 140 caracteres'}],
+    proximos_titulo: ['até 34 caracteres', 'até 40 caracteres'],
+    proximos_lede: 'até 280 caracteres',
+    passos: [{prazo: 'por exemplo 30 dias', texto: 'até 190 caracteres'}],
+    email: {assunto: 'até 90 caracteres', abertura: 'até 240 caracteres', pontos: ['três pontos, cada um até 170 caracteres'], fechamento: 'até 200 caracteres'}
+  };
+  var pedido = 'Dados da dinâmica (JSON):\n' + JSON.stringify(resumoParaIA(ev, dados)) +
+    '\n\nProduza o JSON no formato abaixo. "destaques" tem exatamente 4 itens; "leituras" tem um item para cada interação, na mesma ordem e com o mesmo id; "frentes" tem 3 ou 4 itens; "passos" tem exatamente 3 itens (30, 60 e 90 dias). ' +
+    'As frentes e os passos são recomendações da consultoria, derivadas das respostas e do contexto do cliente.\n' + JSON.stringify(esquema);
+  for (var tentativa = 0; tentativa < 2; tentativa++) {
+    var modelo = tentativa === 0 ? MODELO_IA : MODELO_IA_RESERVA;
+    try {
+      var resp = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+        method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: {'x-api-key': chave, 'anthropic-version': '2023-06-01'},
+        payload: JSON.stringify({model: modelo, max_tokens: 6000, system: sistema, messages: [{role: 'user', content: pedido}]})
+      });
+      if (resp.getResponseCode() !== 200) { console.error('IA ' + resp.getResponseCode() + ' ' + resp.getContentText().slice(0, 300)); continue; }
+      var corpo = JSON.parse(resp.getContentText()), txt = (corpo.content || []).map(function (c) { return c.text || ''; }).join('');
+      var j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+      return completar(limpar(j), textoPadrao(ev, dados));
+    } catch (x) { console.error('IA ' + x); }
+  }
+  return textoPadrao(ev, dados);
+}
+
+function limpar(o) {
+  if (typeof o === 'string') {
+    var s = o.replace(/\s*[—–]\s*/g, ', ').replace(/\s+,/g, ',').replace(/\s{2,}/g, ' ').trim();
+    return s;
+  }
+  if (Array.isArray(o)) return o.map(limpar);
+  if (o && typeof o === 'object') { var r = {}; Object.keys(o).forEach(function (k) { r[k] = limpar(o[k]); }); return r; }
+  return o;
+}
+function cortar(s, n) {
+  s = String(s || ''); if (s.length <= n) return s;
+  var t = s.slice(0, n), p = Math.max(t.lastIndexOf('. '), t.lastIndexOf('; '));
+  return p > n * 0.55 ? t.slice(0, p + 1) : t.replace(/\s+\S*$/, '') + '.';
+}
+function completar(j, base) {
+  Object.keys(base).forEach(function (k) { if (j[k] == null || (Array.isArray(base[k]) && !Array.isArray(j[k]))) j[k] = base[k]; });
+  var porId = {}; (j.leituras || []).forEach(function (l) { porId[l.id] = l; });
+  j.leituras = base.leituras.map(function (b) { var l = porId[b.id] || {}; Object.keys(b).forEach(function (k) { if (l[k] == null) l[k] = b[k]; }); l.id = b.id; return l; });
+  while (j.destaques.length < 4) j.destaques.push(base.destaques[j.destaques.length] || {numero: '', texto: ''});
+  j.destaques = j.destaques.slice(0, 4); j.frentes = (j.frentes.length ? j.frentes : base.frentes).slice(0, 4); j.passos = (j.passos.length === 3 ? j.passos : base.passos);
+  return j;
+}
+
+function textoPadrao(ev, dados) {
+  var pct = function (a, b) { return b ? Math.round(a / b * 100) + '%' : '0%'; };
+  var leituras = dados.interacoes.map(function (x) {
+    var a = x.agg, l = {id: x.it.id, titulo: ['O que a plateia respondeu', 'nesta pergunta.'], citacoes: []};
+    if (a.contagens) {
+      var m = 0; a.contagens.forEach(function (v, i) { if (v > a.contagens[m]) m = i; });
+      l.grande = pct(a.contagens[m], a.total); l.legenda = 'escolheram "' + cortar(x.opcoes[m], 60) + '".';
+      l.texto = 'A opção mais escolhida foi "' + x.opcoes[m] + '", com ' + a.contagens[m] + ' de ' + a.total + ' respostas.';
+    } else if (a.pontos) {
+      var mx = 0; a.pontos.forEach(function (v, i) { if (v > a.pontos[mx]) mx = i; });
+      l.grande = '1º'; l.legenda = cortar(x.opcoes[mx], 80); l.texto = '"' + x.opcoes[mx] + '" ficou no topo da ordem de prioridade da plateia.';
+    } else if (a.dist) {
+      l.grande = String(a.media).replace('.', ','); l.legenda = 'média das ' + a.total + ' respostas.'; l.texto = 'A média das respostas foi ' + String(a.media).replace('.', ',') + '.';
+    } else if (a.palavras) {
+      l.grande = String(a.palavras.length); l.legenda = 'palavras diferentes citadas.'; l.texto = 'As palavras mais citadas foram ' + a.palavras.slice(0, 5).map(function (p) { return '"' + p[0] + '"'; }).join(', ') + '.';
+    } else if (a.notas) {
+      l.grande = String(a.total); l.legenda = 'respostas abertas.'; l.texto = 'As respostas abertas aparecem abaixo, sem identificação.'; l.citacoes = a.notas.slice(0, 4).map(function (n) { return cortar(n, 140); });
+    }
+    return l;
+  });
+  return {
+    capa_titulo: [cortar(ev.nome, 34), 'a voz da plateia.'],
+    capa_lede: 'O retrato das respostas anônimas dadas no aplicativo durante a palestra, com a leitura de cada interação.',
+    visao_titulo: ['Quem respondeu', 'e o que o conjunto revela.'],
+    visao_lede: dados.pessoas + ' pessoas responderam a ' + dados.interacoes.length + ' interações, sem identificação.',
+    visao_grande: dados.pessoas + ' pessoas', visao_legenda: 'responderam no celular, sem nome e sem e-mail.',
+    destaques: [{numero: String(dados.pessoas), texto: 'pessoas responderam'}, {numero: String(dados.interacoes.length), texto: 'interações durante a palestra'},
+                {numero: String(dados.respostas), texto: 'respostas registradas'}, {numero: '100%', texto: 'anônimas'}],
+    leituras: leituras,
+    frentes_titulo: ['Próximos passos', 'sugeridos pela consultoria.'],
+    frentes: [{titulo: 'Revisar os resultados com a liderança', texto: 'Uma conversa curta sobre o que a plateia respondeu ajuda a transformar o retrato em decisões.', exemplo: 'uma reunião de 30 minutos para escolher uma prioridade.'}],
+    proximos_titulo: ['Os próximos noventa dias', 'a partir das respostas.'], proximos_lede: 'Uma sugestão de cadência para manter o tema vivo depois da palestra.',
+    passos: [{prazo: '30 dias', texto: 'Compartilhar o relatório com as equipes.'}, {prazo: '60 dias', texto: 'Escolher uma prioridade e acompanhar.'}, {prazo: '90 dias', texto: 'Medir o avanço e ajustar.'}],
+    email: {assunto: 'Relatório da interação · ' + ev.nome, abertura: 'Segue o relatório com o retrato das respostas da plateia, gerado durante a palestra.', pontos: [], fechamento: 'Fico à disposição para conversarmos sobre os próximos passos.'}
+  };
+}
+
+// ============================================================ relatório: Google Slides (A4 retrato) e PDF
+var W = 595.28, H = 841.89, M = 51;
+var COR = {tinta: '#2A211C', corpo: '#4A3F37', muted: '#8A7D72', regra: '#E3DAD0', papel: '#F6F2EC', cartao: '#FFFDF9', laranja: '#E5662C', terra: '#B04A1C', escuro: '#1B1512', creme: '#FBEEE5', ouro: '#C9A24D'};
+var TONS = ['#B04A1C', '#4E6E8E', '#2F6B6F', '#5E7D52', '#7A4E6D', '#B5781E', '#8E3B50', '#35608F'];
+var ICONE_TIPO = {multipla: 'check', varias: 'layers', nuvem: 'sparkles', escala5: 'gauge', escala10: 'gauge', aberta: 'message-square-text', ranking: 'trending-up'};
+
+function rgb(h) { h = h.replace('#', ''); return {red: parseInt(h.substr(0, 2), 16) / 255, green: parseInt(h.substr(2, 2), 16) / 255, blue: parseInt(h.substr(4, 2), 16) / 255}; }
+function claro(h, k) { var c = rgb(h); var f = function (v) { return Math.round((v + (1 - v) * k) * 255); }; return '#' + [f(c.red), f(c.green), f(c.blue)].map(function (n) { return ('0' + n.toString(16)).slice(-2); }).join(''); }
+
+function Pagina(pres, fundo) {
+  this.id = 'pg' + aleatorio(10); this.req = []; this.n = 0;
+  this.req.push({createSlide: {objectId: this.id, slideLayoutReference: {predefinedLayout: 'BLANK'}}});
+  this.req.push({updatePageProperties: {objectId: this.id, pageProperties: {pageBackgroundFill: {solidFill: {color: {rgbColor: rgb(fundo)}}}}, fields: 'pageBackgroundFill.solidFill.color'}});
+}
+Pagina.prototype.oid = function () { return this.id + '_' + (this.n++); };
+Pagina.prototype.props = function (x, y, w, h) {
+  return {pageObjectId: this.id, size: {width: {magnitude: w, unit: 'PT'}, height: {magnitude: h, unit: 'PT'}},
+          transform: {scaleX: 1, scaleY: 1, translateX: x, translateY: y, unit: 'PT'}};
+};
+Pagina.prototype.forma = function (x, y, w, h, cor, opc) {
+  opc = opc || {}; var id = this.oid();
+  this.req.push({createShape: {objectId: id, shapeType: opc.forma || 'RECTANGLE', elementProperties: this.props(x, y, w, h)}});
+  var sp = {outline: {propertyState: opc.borda ? 'RENDERED' : 'NOT_RENDERED'}}, f = 'outline.propertyState';
+  if (cor) { sp.shapeBackgroundFill = {solidFill: {color: {rgbColor: rgb(cor)}, alpha: opc.alfa == null ? 1 : opc.alfa}}; f += ',shapeBackgroundFill.solidFill.color,shapeBackgroundFill.solidFill.alpha'; }
+  else { sp.shapeBackgroundFill = {propertyState: 'NOT_RENDERED'}; f += ',shapeBackgroundFill.propertyState'; }
+  if (opc.borda) { sp.outline.outlineFill = {solidFill: {color: {rgbColor: rgb(opc.borda)}}}; sp.outline.weight = {magnitude: opc.esp || 0.75, unit: 'PT'}; f += ',outline.outlineFill.solidFill.color,outline.weight'; }
+  this.req.push({updateShapeProperties: {objectId: id, shapeProperties: sp, fields: f}});
+  return id;
+};
+// Texto: partes = [[texto, {t, cor, neg}]] ; opc: {al, va, ls, esp}
+Pagina.prototype.texto = function (x, y, w, h, partes, opc) {
+  opc = opc || {}; if (typeof partes === 'string') partes = [[partes, {}]];
+  var id = this.oid(), tudo = partes.map(function (p) { return p[0]; }).join('');
+  if (!tudo) return id;
+  this.req.push({createShape: {objectId: id, shapeType: 'TEXT_BOX', elementProperties: this.props(x - 7.2, y - 7.2, w + 14.4, h + 14.4)}});
+  this.req.push({insertText: {objectId: id, text: tudo, insertionIndex: 0}});
+  if (opc.va) this.req.push({updateShapeProperties: {objectId: id, shapeProperties: {contentAlignment: opc.va}, fields: 'contentAlignment'}});
+  var pos = 0, self = this;
+  partes.forEach(function (p) {
+    var s = p[1] || {}, fim = pos + p[0].length;
+    if (fim > pos) self.req.push({updateTextStyle: {objectId: id, textRange: {type: 'FIXED_RANGE', startIndex: pos, endIndex: fim},
+      style: {weightedFontFamily: {fontFamily: s.fonte || 'Poppins', weight: s.neg ? 700 : (s.med ? 500 : 400)}, fontSize: {magnitude: s.t || 11, unit: 'PT'},
+              foregroundColor: {opaqueColor: {rgbColor: rgb(s.cor || COR.corpo)}}, italic: !!s.it},
+      fields: 'weightedFontFamily,fontSize,foregroundColor,italic'}});
+    pos = fim;
+  });
+  this.req.push({updateParagraphStyle: {objectId: id, textRange: {type: 'ALL'}, style: {alignment: opc.al || 'START', lineSpacing: opc.ls || 112, spaceAbove: {magnitude: 0, unit: 'PT'}, spaceBelow: {magnitude: opc.esp || 0, unit: 'PT'}},
+    fields: 'alignment,lineSpacing,spaceAbove,spaceBelow'}});
+  return id;
+};
+Pagina.prototype.imagem = function (url, x, y, w, h) {
+  var id = this.oid();
+  this.req.push({createImage: {objectId: id, url: url, elementProperties: this.props(x, y, w, h)}});
+  return id;
+};
+Pagina.prototype.disco = function (icone, x, y, d, cor, corIcone) {
+  this.forma(x, y, d, d, cor, {forma: 'ELLIPSE'});
+  var i = d * 0.56; this.imagem(IMG + 'ic/' + icone + '_' + (corIcone || 'branco') + '.png', x + (d - i) / 2, y + (d - i) / 2, i, i);
+};
+
+// Medida aproximada da Poppins: largura média do caractere em relação ao corpo.
+function largura(s, t, neg) { return String(s).length * t * (neg ? 0.6 : 0.55); }
+function linhas(s, t, w, neg) {
+  var palavras = String(s).split(/\s+/), n = 1, atual = 0, esp = largura(' ', t, neg);
+  palavras.forEach(function (p) { var l = largura(p, t, neg); if (atual && atual + esp + l > w) { n++; atual = l; } else atual += (atual ? esp : 0) + l; });
+  return n;
+}
+function altura(s, t, w, neg, ls) { return linhas(s, t, w, neg) * t * 1.42 * (ls || 1.12); }
+
+function cabecalho(p, ev, escuro) {
+  p.imagem(IMG + 'logo-gt-mark.png', M, 28, 30, 30);
+  p.texto(M + 38, 30, 170, 12, [['GINO TERENTIM', {t: 8.5, neg: true, cor: escuro ? COR.creme : COR.tinta}]]);
+  p.texto(M + 38, 43, 170, 10, [['RETHINKING LEARNING', {t: 6.5, cor: COR.ouro}]]);
+  p.texto(W - M - 260, 31, 260, 24, [[String(ev.cliente || ev.nome).toUpperCase(), {t: 7, neg: true, cor: COR.laranja}]], {al: 'END'});
+  p.texto(W - M - 260, 42, 260, 10, [[String(ev.nome).toUpperCase(), {t: 6.5, cor: escuro ? '#BFAE9C' : COR.muted}]], {al: 'END'});
+}
+function sobrancelha(p, txt, tom, y) {
+  y = y || 76; var w = largura(txt, 7.5, true) * 1.18 + 10;
+  p.texto(M, y, w, 10, [[txt.toUpperCase(), {t: 7.5, neg: true, cor: tom}]]);
+  p.forma(M + w + 6, y + 5, W - 2 * M - w - 6, 0.7, claro(tom, 0.55));
+}
+function rodape(p, num, tom, laranja) {
+  var cor = laranja ? '#FBE3D6' : COR.muted;
+  p.forma(M, H - 64, W - 2 * M, 0.6, laranja ? '#D9845E' : COR.regra);
+  p.texto(M, H - 56, W - 2 * M - 40, 26, [[AVISO_IA, {t: 7, cor: cor}]], {ls: 108});
+  if (num === 'Capa' || num === 'Encerramento') { p.texto(W - M - 80, H - 52, 80, 12, [[num, {t: 8, neg: true, cor: COR.laranja}]], {al: 'END'}); return; }
+  p.forma(W - M - 22, H - 56, 22, 22, laranja ? '#FFFFFF' : tom, {forma: 'ELLIPSE'});
+  p.texto(W - M - 22, H - 51, 22, 12, [[('0' + num).slice(-2), {t: 8.5, neg: true, cor: laranja ? COR.terra : '#FFFFFF'}]], {al: 'CENTER'});
+}
+function titulo(p, partes, y, w) {
+  w = w || W - 2 * M; var t = 21, s = partes[0] + ' ' + partes[1], h = altura(s, t, w, true);
+  p.texto(M, y, w, h, [[partes[0] + ' ', {t: t, neg: true, cor: COR.tinta}], [partes[1], {t: t, neg: true, cor: COR.laranja}]], {ls: 105});
+  return y + h * 0.95 + 8;
+}
+function banner(p, img, num, grande, legenda, tom, y) {
+  y = y || 94; var bh = 150, bw = W - 2 * M;
+  p.forma(M, y, bw, bh, COR.escuro);
+  p.imagem(IMG + img, M, y, bw, bh);
+  p.forma(M + 16, y + 16, 28, 28, tom, {forma: 'ELLIPSE'});
+  p.texto(M + 16, y + 22, 28, 14, [[('0' + num).slice(-2), {t: 10.5, neg: true, cor: '#FFFFFF'}]], {al: 'CENTER'});
+  p.texto(M + 16, y + 52, 330, 52, [[grande, {t: 38, neg: true, cor: '#FFFFFF'}]], {ls: 100});
+  p.texto(M + 16, y + 108, 290, 30, [[legenda, {t: 10, neg: true, cor: COR.creme}]], {ls: 105});
+  return y + bh + 16;
+}
+function paragrafo(p, s, y, w, t, cor, x) {
+  t = t || 11; w = w || W - 2 * M; var h = altura(s, t, w, false, 1.25);
+  p.texto(x || M, y, w, h, [[s, {t: t, cor: cor || COR.corpo}]], {ls: 125});
+  return y + h + 8;
+}
+function rotulo(p, txt, tom, y) {
+  var w = largura(txt, 7, true) * 1.25 + 6;
+  p.texto(M, y, w, 10, [[txt.toUpperCase(), {t: 7, neg: true, cor: tom}]]);
+  p.forma(M + w + 6, y + 5, W - 2 * M - w - 6, 0.6, COR.regra);
+  return y + 18;
+}
+
+// Gráficos
+function barrasH(p, itens, tom, y, total, rotW) {
+  rotW = rotW || 200; var max = Math.max.apply(null, itens.map(function (x) { return x.v; }).concat([1]));
+  var area = W - 2 * M - rotW - 78;
+  itens.forEach(function (x, k) {
+    var lh = linhas(x.n, 11, rotW - 8, true) > 1 ? 34 : 22;
+    p.texto(M, y + (lh === 34 ? 0 : 2), rotW - 8, lh, [[x.n, {t: 11, neg: true, cor: COR.tinta}]], {ls: 100});
+    var bw = Math.max(2, area * x.v / max);
+    p.forma(M + rotW, y + lh / 2 - 8, area, 16, COR.regra, {alfa: 0.45});
+    p.forma(M + rotW, y + lh / 2 - 8, bw, 16, k === 0 && x.lider ? COR.laranja : tom);
+    var lab = x.rot != null ? x.rot : (x.v + (total ? '  ·  ' + Math.round(x.v / total * 100) + '%' : ''));
+    p.texto(M + rotW + bw + 6, y + lh / 2 - 7, 76, 14, [[lab, {t: 10, neg: true, cor: tom}]]);
+    y += lh + 9;
+  });
+  return y + 4;
+}
+function colunas(p, d, tipo, extremos, tom, y) {
+  var ini = tipo === 'escala5' ? 1 : 0, n = d.dist.length, gw = W - 2 * M - 120, cw = gw / n, hmax = 175;
+  var max = Math.max.apply(null, d.dist.concat([1]));
+  p.forma(M, y + 30, 104, 116, claro(tom, 0.85), {forma: 'ROUND_RECTANGLE'});
+  p.texto(M, y + 52, 104, 46, [[String(d.media).replace('.', ','), {t: 32, neg: true, cor: tom}]], {al: 'CENTER', ls: 100});
+  p.texto(M, y + 102, 104, 30, [[d.nps != null ? 'média\nNPS ' + d.nps : 'média', {t: 11, neg: true, cor: COR.corpo}]], {al: 'CENTER', ls: 100});
+  var x0 = M + 120;
+  d.dist.forEach(function (v, i) {
+    var h = hmax * v / max, x = x0 + i * cw;
+    var cor = tipo === 'escala10' ? (i <= 6 ? COR.terra : i <= 8 ? '#C9A24D' : '#5E7D52') : tom;
+    if (v) { p.forma(x + cw * 0.14, y + hmax - h, cw * 0.72, h, cor); p.texto(x, y + hmax - h - 17, cw, 14, [[String(v), {t: 11, neg: true, cor: cor}]], {al: 'CENTER'}); }
+    p.texto(x, y + hmax + 5, cw, 14, [[String(ini + i), {t: 11, neg: true, cor: COR.tinta}]], {al: 'CENTER'});
+  });
+  var ext = extremos && extremos.length >= 2 ? extremos : (tipo === 'escala5' ? ['Discordo totalmente', 'Concordo totalmente'] : ['Nada provável', 'Muito provável']);
+  p.texto(x0, y + hmax + 24, 180, 14, [[ext[0], {t: 10, cor: COR.muted}]]);
+  p.texto(W - M - 180, y + hmax + 24, 180, 14, [[ext[1], {t: 10, cor: COR.muted}]], {al: 'END'});
+  return y + hmax + 50;
+}
+function nuvemSlides(p, palavras, tom, y) {
+  var top = palavras.slice(0, 22), max = top.length ? top[0][1] : 1, min = top.length ? top[top.length - 1][1] : 1;
+  var x = M, linhaH = 0, larg = W - 2 * M, y0 = y, cores = [tom, COR.laranja, COR.tinta, claro(tom, 0.2)];
+  top.forEach(function (pw, i) {
+    var k = max === min ? 1 : (pw[1] - min) / (max - min), t = 12 + 20 * Math.sqrt(k), w = largura(pw[0], t, true) + 22, h = t * 1.6 + 8;
+    if (x + w > M + larg) { x = M; y += linhaH + 8; linhaH = 0; }
+    if (y + h > y0 + 250) return;
+    p.forma(x, y, w, h, claro(cores[i % 4] === COR.tinta ? '#8A7D72' : cores[i % 4], 0.86), {forma: 'ROUND_RECTANGLE'});
+    p.texto(x, y + (h - t * 1.3) / 2, w, t * 1.3, [[pw[0], {t: t, neg: true, cor: cores[i % 4]}]], {al: 'CENTER', ls: 100});
+    x += w + 8; linhaH = Math.max(linhaH, h);
+  });
+  return y + linhaH + 14;
+}
+function citacoes(p, lista, tom, y, limiteY) {
+  var w = (W - 2 * M - 12) / 2, col = 0, ys = [y, y];
+  lista.slice(0, 4).forEach(function (c) {
+    var s = '“' + c + '”', h = altura(s, 10.5, w - 26, false, 1.2) + 22, cy = ys[col];
+    if (cy + h > limiteY) return;
+    var x = M + col * (w + 12);
+    p.forma(x, cy, w, h, COR.cartao, {borda: COR.regra});
+    p.forma(x, cy, 3, h, tom);
+    p.texto(x + 14, cy + 11, w - 26, h - 22, [[s, {t: 10.5, it: true, cor: COR.tinta}]], {ls: 120});
+    ys[col] = cy + h + 10; col = ys[0] <= ys[1] ? 0 : 1;
+  });
+  return Math.max(ys[0], ys[1]);
+}
+
+var BANNERS = ['b1.jpg', 'b2.jpg', 'b3.jpg', 'b4.jpg', 'b5.jpg', 'b6.jpg', 'b7.jpg', 'b8.jpg'];
+
+function montarApresentacao(ev, dados, tx) {
+  var nomeArq = 'Relatório Pulso · ' + ev.nome + ' · ' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd HH.mm');
+  var pres = Slides.Presentations.create({title: nomeArq, pageSize: {width: {magnitude: W, unit: 'PT'}, height: {magnitude: H, unit: 'PT'}}});
+  var inicial = (pres.slides || []).map(function (s) { return s.objectId; });
+  var paginas = [], num = 1;
+
+  // Capa
+  var p = new Pagina(pres, COR.escuro);
+  p.imagem(IMG + 'capa.jpg', 0, 0, W, H);
+  p.imagem(IMG + 'logo-gt-mark.png', W / 2 - 36, 150, 72, 72);
+  p.texto(M, 232, W - 2 * M, 18, [['GINO TERENTIM', {t: 15, neg: true, cor: COR.creme}]], {al: 'CENTER'});
+  p.texto(M, 252, W - 2 * M, 12, [['RETHINKING LEARNING', {t: 8, cor: COR.ouro}]], {al: 'CENTER'});
+  var pill = 'RELATÓRIO DA INTERAÇÃO · ' + String(ev.cliente || '').toUpperCase(), pw = Math.min(W - 2 * M, largura(pill, 7.5, true) * 1.15 + 30);
+  p.forma((W - pw) / 2, 296, pw, 20, null, {forma: 'ROUND_RECTANGLE', borda: COR.laranja, esp: 1});
+  p.texto((W - pw) / 2, 301, pw, 12, [[pill, {t: 7.5, neg: true, cor: COR.laranja}]], {al: 'CENTER'});
+  var ct = tx.capa_titulo || [ev.nome, ''];
+  p.texto(M, 336, W - 2 * M, 80, [[ct[0] + '\n', {t: 27, neg: true, cor: COR.creme}], [ct[1], {t: 27, neg: true, cor: COR.laranja}]], {al: 'CENTER', ls: 100});
+  p.texto(M + 30, 430, W - 2 * M - 60, 70, [[tx.capa_lede, {t: 10.5, cor: '#E8DCCD'}]], {al: 'CENTER', ls: 130});
+  var stats = [['PESSOAS', String(dados.pessoas), 'responderam sem identificação'], ['INTERAÇÕES', String(dados.interacoes.length), 'durante a palestra'], ['DATA', dataBR(ev.data), String(ev.cliente || '')]];
+  var sw = (W - 2 * M - 20) / 3;
+  stats.forEach(function (s, i) {
+    var x = M + i * (sw + 10);
+    p.forma(x, 540, sw, 78, '#241C18', {borda: '#3A302A'});
+    p.texto(x + 12, 550, sw - 24, 10, [[s[0], {t: 6.5, neg: true, cor: COR.ouro}]]);
+    p.texto(x + 12, 564, sw - 24, 24, [[s[1], {t: 18, neg: true, cor: COR.creme}]]);
+    p.texto(x + 12, 592, sw - 24, 20, [[s[2], {t: 8, cor: '#BFAE9C'}]], {ls: 105});
+  });
+  rodape(p, 'Capa', COR.laranja, false); paginas.push(p);
+
+  // 01 · Visão geral
+  num++; p = new Pagina(pres, COR.papel); var tom = TONS[0];
+  cabecalho(p, ev); sobrancelha(p, '01 · O retrato das respostas', tom);
+  var y = banner(p, BANNERS[0], 1, tx.visao_grande, tx.visao_legenda, tom);
+  y = titulo(p, tx.visao_titulo, y); y = paragrafo(p, tx.visao_lede, y, null, 11.5);
+  var kw = (W - 2 * M - 27) / 4;
+  tx.destaques.forEach(function (d, i) {
+    var x = M + i * (kw + 9);
+    p.forma(x, y, kw, 92, COR.cartao, {borda: COR.regra}); p.forma(x, y, kw, 3, tom);
+    p.texto(x + 10, y + 10, kw - 20, 28, [[d.numero, {t: 19, neg: true, cor: tom}]], {ls: 100});
+    p.texto(x + 10, y + 40, kw - 20, 46, [[d.texto, {t: 8.5, cor: COR.tinta}]], {ls: 105});
+  });
+  y += 108; y = rotulo(p, 'Respostas por interação', tom, y);
+  y = barrasH(p, dados.interacoes.map(function (x, k) { return {n: cortar(x.it.titulo || x.it.pergunta, 60), v: x.agg.total}; }), tom, y, 0, 230);
+  rodape(p, num, tom); paginas.push(p);
+
+  // Uma página por interação
+  dados.interacoes.forEach(function (x, k) {
+    num++; tom = TONS[(k + 1) % TONS.length];
+    var l = tx.leituras.filter(function (q) { return q.id === x.it.id; })[0] || {};
+    p = new Pagina(pres, COR.papel); cabecalho(p, ev);
+    sobrancelha(p, ('0' + (k + 2)).slice(-2) + ' · ' + cortar(x.it.titulo || NOME_TIPO[x.it.tipo], 50), tom);
+    var yy = banner(p, BANNERS[(k + 1) % BANNERS.length], k + 2, l.grande || String(x.agg.total), l.legenda || '', tom);
+    yy = titulo(p, l.titulo || ['O que a plateia respondeu', 'nesta pergunta.'], yy);
+    var q = '“' + x.it.pergunta + '”', qh = altura(q, 12.5, W - 2 * M - 56, true, 1.15);
+    p.forma(M, yy, W - 2 * M, qh + 22, claro(tom, 0.88));
+    p.disco(ICONE_TIPO[x.it.tipo] || 'check', M + 10, yy + (qh + 22 - 30) / 2, 30, tom);
+    p.texto(M + 50, yy + 11, W - 2 * M - 60, qh, [[q, {t: 12.5, neg: true, cor: COR.tinta}]], {ls: 115});
+    yy += qh + 38;
+    var a = x.agg, t = x.it.tipo;
+    if (a.contagens) {
+      var itens = x.opcoes.map(function (o, i) { return {n: o, v: a.contagens[i]}; });
+      yy = barrasH(p, itens, tom, yy, a.total);
+    } else if (a.pontos) {
+      var ord = x.opcoes.map(function (o, i) { return {n: o, v: a.pontos[i], rot: a.pontos[i] + ' pts'}; }).sort(function (m, n) { return n.v - m.v; });
+      ord.forEach(function (o, i) { o.n = (i + 1) + 'º · ' + o.n; });
+      yy = barrasH(p, ord, tom, yy, 0);
+    } else if (a.dist) yy = colunas(p, a, t, x.opcoes, tom, yy + 10);
+    else if (a.palavras) yy = nuvemSlides(p, a.palavras, tom, yy);
+    var limite = H - 80;
+    if (yy < limite - 80) {
+      var lt = cortar(l.texto || '', 520), lh2 = altura(lt, 11.5, W - 2 * M - 34, false, 1.25), disp = limite - yy - 70;
+      while (lh2 > disp && lt.length > 90) { lt = cortar(lt, Math.floor(lt.length * 0.85)); lh2 = altura(lt, 11.5, W - 2 * M - 34, false, 1.25); }
+      yy = rotulo(p, 'Leitura da consultoria', tom, yy + 4);
+      p.forma(M, yy, W - 2 * M, lh2 + 24, COR.cartao, {borda: COR.regra}); p.forma(M, yy, 4, lh2 + 24, tom);
+      p.texto(M + 18, yy + 12, W - 2 * M - 34, lh2, [[lt, {t: 11.5, cor: COR.corpo}]], {ls: 125});
+      yy += lh2 + 38;
+    }
+    var cit = (l.citacoes && l.citacoes.length ? l.citacoes : (a.notas || []).slice(0, 4)).map(function (c) { return cortar(c, 150); });
+    if ((t === 'aberta' || t === 'nuvem') && cit.length && yy < limite - 60) { yy = rotulo(p, t === 'aberta' ? 'Algumas respostas, sem identificação' : 'Respostas representativas', tom, yy); citacoes(p, cit, tom, yy, limite); }
+    rodape(p, num, tom); paginas.push(p);
+  });
+
+  // Frentes recomendadas
+  num++; tom = TONS[0]; p = new Pagina(pres, COR.papel); cabecalho(p, ev);
+  sobrancelha(p, ('0' + (dados.interacoes.length + 2)).slice(-2) + ' · Onde concentrar a energia', tom);
+  y = titulo(p, tx.frentes_titulo, 96);
+  var icF = ['target', 'compass', 'users', 'zap'], tonsF = ['#2F6B6F', '#5E7D52', '#B5781E', '#4E6E8E'];
+  tx.frentes.forEach(function (f, i) {
+    var cw = W - 2 * M, tw = cw - 70, ex = 'Exemplo, apenas ilustrativo: ' + f.exemplo;
+    var h = 28 + altura(f.titulo, 12.5, tw, true) + altura(f.texto, 10.8, tw, false, 1.2) + altura(ex, 10.3, tw, false, 1.2) + 12;
+    p.forma(M, y, cw, h, COR.cartao, {borda: COR.regra}); p.forma(M, y, 4, h, tonsF[i % 4]);
+    p.disco(icF[i % 4], M + 14, y + 16, 34, tonsF[i % 4]);
+    var yy = y + 12;
+    p.texto(M + 60, yy, tw, altura(f.titulo, 12.5, tw, true), [[f.titulo, {t: 12.5, neg: true, cor: COR.tinta}]]); yy += altura(f.titulo, 12.5, tw, true) + 5;
+    p.texto(M + 60, yy, tw, altura(f.texto, 10.8, tw, false, 1.2), [[f.texto, {t: 10.8, cor: COR.corpo}]], {ls: 120}); yy += altura(f.texto, 10.8, tw, false, 1.2) + 5;
+    p.texto(M + 60, yy, tw, altura(ex, 10.3, tw, false, 1.2), [['Exemplo, apenas ilustrativo: ', {t: 10.3, neg: true, cor: tonsF[i % 4]}], [f.exemplo, {t: 10.3, cor: COR.muted}]], {ls: 120});
+    y += h + 14;
+  });
+  rodape(p, num, tom); paginas.push(p);
+
+  // Próximos 90 dias (laranja)
+  num++; p = new Pagina(pres, COR.terra); cabecalho(p, ev, true);
+  sobrancelha(p, ('0' + (dados.interacoes.length + 3)).slice(-2) + ' · Próximos passos', '#FFFFFF');
+  var tp = tx.proximos_titulo, th = altura(tp[0] + ' ' + tp[1], 21, W - 2 * M, true);
+  p.texto(M, 96, W - 2 * M, th, [[tp[0] + ' ', {t: 21, neg: true, cor: '#FFFFFF'}], [tp[1], {t: 21, neg: true, cor: '#FFD9C4'}]], {ls: 105});
+  y = 96 + th + 8; y = paragrafo(p, tx.proximos_lede, y, null, 12, '#FBE3D6') + 8;
+  var icP = ['calendar', 'layers', 'trending-up'];
+  tx.passos.forEach(function (s, i) {
+    var tw = W - 2 * M - 76, h = 46 + altura(s.texto, 11.5, tw, false, 1.2);
+    p.forma(M, y, W - 2 * M, h, '#9A3F17', {borda: '#C9663F'});
+    p.disco(icP[i % 3], M + 16, y + 16, 38, '#FFFFFF', 'terra');
+    p.texto(M + 68, y + 14, tw, 18, [[s.prazo, {t: 13.5, neg: true, cor: '#FFFFFF'}]]);
+    p.texto(M + 68, y + 36, tw, h - 44, [[s.texto, {t: 11.5, cor: '#FBE3D6'}]], {ls: 120});
+    y += h + 14;
+  });
+  rodape(p, num, tom, true); paginas.push(p);
+
+  // Contracapa
+  p = new Pagina(pres, COR.escuro); p.imagem(IMG + 'contracapa.jpg', 0, 0, W, H); cabecalho(p, ev, true);
+  p.forma(M, 300, 170, 20, null, {forma: 'ROUND_RECTANGLE', borda: COR.ouro, esp: 1});
+  p.texto(M, 305, 170, 12, [[String(ev.cliente || ev.nome).toUpperCase().slice(0, 30), {t: 7, neg: true, cor: COR.ouro}]], {al: 'CENTER'});
+  p.texto(M, 340, W - 2 * M - 80, 70, [['Aprender, desaprender e reaprender, ', {t: 20, it: true, fonte: 'Lora', cor: COR.creme}], ['a partir de amanhã.', {t: 20, it: true, fonte: 'Lora', cor: COR.laranja}]], {ls: 115});
+  p.imagem(IMG + 'signature-gt.png', M, 450, 150, 60);
+  p.forma(M, 518, 120, 1.5, COR.laranja);
+  p.texto(M, 528, 300, 14, [['GINO TERENTIM', {t: 11, neg: true, cor: COR.creme}]]);
+  p.texto(M, 544, 300, 10, [['RETHINKING LEARNING', {t: 7, cor: COR.ouro}]]);
+  p.texto(M, 566, 400, 30, [[(ev.nome + ' · ' + dataBR(ev.data)) + '\ncontato@ginoterentim.com · +55 61 9293-2356', {t: 8, cor: '#BFAE9C'}]], {ls: 130});
+  rodape(p, 'Encerramento', COR.laranja, false); paginas.push(p);
+
+  // Envio ao Slides: a criação de cada página em um lote; as imagens podem falhar sem derrubar o restante.
+  var reqs = [];
+  paginas.forEach(function (pg) { reqs = reqs.concat(pg.req); });
+  inicial.forEach(function (id) { reqs.push({deleteObject: {objectId: id}}); });
+  try { Slides.Presentations.batchUpdate({requests: reqs}, pres.presentationId); }
+  catch (x) {
+    console.error('Lote único falhou, enviando por página: ' + x);
+    paginas.forEach(function (pg) {
+      try { Slides.Presentations.batchUpdate({requests: pg.req}, pres.presentationId); }
+      catch (y2) { Slides.Presentations.batchUpdate({requests: pg.req.filter(function (r) { return !r.createImage; })}, pres.presentationId); }
+    });
+    inicial.forEach(function (id) { try { Slides.Presentations.batchUpdate({requests: [{deleteObject: {objectId: id}}]}, pres.presentationId); } catch (z) {} });
+  }
+  var arq = DriveApp.getFileById(pres.presentationId); arq.moveTo(pasta());
+  return {id: pres.presentationId, nome: nomeArq, url: 'https://docs.google.com/presentation/d/' + pres.presentationId + '/edit'};
+}
+
+function dataBR(d) {
+  if (!d) return Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy');
+  var m = String(d).match(/(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : String(d);
+}
+
+function exportarPDF(apresId, nome) {
+  var blob = DriveApp.getFileById(apresId).getAs('application/pdf').setName(nome + '.pdf');
+  var f = pasta().createFile(blob);
+  return {blob: blob, url: f.getUrl(), id: f.getId()};
+}
+
+// ============================================================ geração e envio
+function gerarEEnviar(ev, opc) {
+  opc = opc || {};
+  var dados = dadosRelatorio(ev), apres, tx = null;
+  if (!dados.interacoes.length) return {ok: false, erro: 'sem_respostas'};
+  if (opc.revisado && ev.apresentacao) {
+    apres = {id: String(ev.apresentacao).match(/\/d\/([^/]+)/)[1], url: ev.apresentacao, nome: 'Relatório Pulso · ' + ev.nome + ' · versão revisada'};
+  } else {
+    tx = textoIA(ev, dados);
+    apres = montarApresentacao(ev, dados, tx);
+  }
+  var pdf = exportarPDF(apres.id, apres.nome);
+  ev = acharEvento(ev.id); ev.pdf = pdf.url; ev.apresentacao = apres.url; atualizar('Eventos', ev);
+  if (!opc.enviar) { registrarEnvio(ev, opc.revisado ? 'prévia revisada' : 'prévia', [], pdf.url, apres.url, 'gerado'); return {ok: true, situacao: 'previa', pdf: pdf.url, apresentacao: apres.url}; }
+  var para = destinatarios(ev);
+  if (!para.length) return {ok: false, erro: 'sem_destinatarios', pdf: pdf.url, apresentacao: apres.url};
+  if (!tx) tx = {email: {assunto: 'Relatório · ' + ev.nome, abertura: 'Segue a versão revisada do relatório, com os ajustes feitos pela consultoria.', pontos: [], fechamento: 'Fico à disposição.'}};
+  var dono = Session.getEffectiveUser().getEmail();
+  var assunto = (opc.revisado ? 'Versão revisada · ' : '') + (tx.email.assunto || ('Relatório · ' + ev.nome));
+  MailApp.sendEmail({to: para.join(','), bcc: dono, replyTo: dono, name: 'Gino Terentim', subject: assunto,
+                     htmlBody: emailHtml(ev, dados, tx, opc.revisado), body: emailTexto(ev, tx), attachments: [pdf.blob]});
+  ev = acharEvento(ev.id); ev.enviado_em = agora(); atualizar('Eventos', ev);
+  registrarEnvio(ev, opc.revisado ? 'revisada' : 'automática', para, pdf.url, apres.url, 'enviado');
+  return {ok: true, situacao: 'enviado', para: para, pdf: pdf.url, apresentacao: apres.url};
+}
+
+function registrarEnvio(ev, versao, para, pdf, apres, resultado) {
+  inserir('Envios', {data: agora(), evento: ev.id, versao: versao, destinatarios: (para || []).join(', '), pdf: pdf || '', apresentacao: apres || '', resultado: resultado});
+}
+
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+
+function emailHtml(ev, dados, tx, revisado) {
+  var e = tx.email || {}, pontos = (e.pontos || []).map(function (p) { return '<li style="margin:0 0 8px">' + esc(p) + '</li>'; }).join('');
+  return '<div style="font-family:Poppins,Arial,sans-serif;color:#2A211C;max-width:620px">' +
+    '<div style="background:#1B1512;padding:18px 22px;border-radius:8px 8px 0 0"><img src="' + IMG + 'logo-gt-mark.png" width="34" height="34" style="vertical-align:middle">' +
+    '<span style="color:#FBEEE5;font-weight:700;letter-spacing:2px;font-size:12px;margin-left:10px;vertical-align:middle">GINO TERENTIM</span>' +
+    '<div style="color:#E5662C;font-weight:700;font-size:20px;margin-top:14px">' + esc(revisado ? 'Versão revisada do relatório' : 'Relatório da interação com a plateia') + '</div>' +
+    '<div style="color:#C9A24D;font-size:12px;margin-top:4px">' + esc(ev.nome) + ' · ' + esc(ev.cliente || '') + '</div></div>' +
+    '<div style="background:#F6F2EC;padding:20px 22px;border-radius:0 0 8px 8px;font-size:14px;line-height:1.6">' +
+    '<p style="margin:0 0 12px">' + esc(e.abertura || '') + '</p>' + (pontos ? '<ul style="padding-left:18px;margin:0 0 12px">' + pontos + '</ul>' : '') +
+    '<p style="margin:0 0 12px">' + esc(e.fechamento || '') + '</p>' +
+    '<p style="margin:0 0 4px">Um abraço,<br><b>Gino Terentim</b></p>' +
+    '<p style="font-size:11px;color:#8A7D72;margin:16px 0 0;border-top:1px solid #E3DAD0;padding-top:10px">' + esc(AVISO_IA) + '</p></div></div>';
+}
+function emailTexto(ev, tx) {
+  var e = tx.email || {};
+  return [e.abertura || ''].concat((e.pontos || []).map(function (p) { return '• ' + p; })).concat([e.fechamento || '', '', 'Um abraço,', 'Gino Terentim', '', AVISO_IA]).join('\n');
+}
