@@ -507,10 +507,11 @@ function textoIA(ev, dados) {
       var resp = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
         method: 'post', contentType: 'application/json', muteHttpExceptions: true,
         headers: {'x-api-key': chave, 'anthropic-version': '2023-06-01'},
-        payload: JSON.stringify({model: modelo, max_tokens: 6000, system: sistema, messages: [{role: 'user', content: pedido}]})
+        payload: JSON.stringify({model: modelo, max_tokens: 16000, system: sistema, messages: [{role: 'user', content: pedido}]})
       });
       if (resp.getResponseCode() !== 200) { erroIA(modelo + ' ' + resp.getResponseCode() + ' ' + resp.getContentText().slice(0, 300)); continue; }
       var corpo = JSON.parse(resp.getContentText()), txt = (corpo.content || []).map(function (c) { return c.text || ''; }).join('');
+      if (corpo.stop_reason === 'max_tokens') { erroIA(modelo + ' resposta cortada pelo limite de tamanho'); continue; }
       var j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
       return completar(titulos(limpar(j), ev), textoPadrao(ev, dados));
     } catch (x) { erroIA(modelo + ' ' + x + (x && x.stack ? ' ' + String(x.stack).slice(0, 300) : '')); }
