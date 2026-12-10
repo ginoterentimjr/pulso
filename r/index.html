@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1B1512">
+<title>Pulso</title>
+<style>
+@font-face{font-family:Poppins;src:url(../fonts/Poppins-Regular.ttf);font-weight:400}
+@font-face{font-family:Poppins;src:url(../fonts/Poppins-Medium.ttf);font-weight:500}
+@font-face{font-family:Poppins;src:url(../fonts/Poppins-Bold.ttf);font-weight:700}
+:root{--paper:#F6F2EC;--card:#FFFDF9;--ink:#2A211C;--body:#4A3F37;--muted:#8A7D72;--rule:#E3DAD0;--orange:#E5662C;--dark:#1B1512;--gold:#C9A24D;--creme:#FBEEE5}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:Poppins,system-ui,sans-serif}
+header{background:var(--dark) url(../img/cabecalho.jpg) center/cover;color:var(--creme);padding:1.1em 1.2em 1.3em}
+.marca{display:flex;align-items:center;gap:.6em}
+.marca img{height:1.9em}
+.marca b{display:block;font-size:.72em;letter-spacing:.14em}
+.marca span{display:block;font-size:.58em;letter-spacing:.28em;color:var(--gold)}
+.evento{margin-top:1.1em;font-size:.68em;letter-spacing:.2em;font-weight:700;color:var(--gold);text-transform:uppercase}
+main{padding:1.3em 1.2em 7em;max-width:34em;margin:0 auto}
+h1{font-size:1.45em;line-height:1.22;margin:.2em 0 1em}
+.opc{display:flex;align-items:center;gap:.8em;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--rule);border-radius:1em;padding:1em 1.05em;margin:0 0 .65em;font:inherit;font-size:1em;color:var(--ink);cursor:pointer;transition:border-color .15s,background .15s,transform .1s}
+.opc:active{transform:scale(.99)}
+.opc .m{flex:none;width:1.4em;height:1.4em;border-radius:50%;border:2px solid var(--rule);display:grid;place-items:center;transition:all .15s}
+.opc.q .m{border-radius:.35em}
+.opc.sel{border-color:var(--orange);background:#FFF3EC}
+.opc.sel .m{border-color:var(--orange);background:var(--orange)}
+.opc.sel .m::after{content:"";width:.45em;height:.45em;border-radius:50%;background:#fff}
+.opc.q.sel .m::after{border-radius:.1em}
+.dica{font-size:.82em;color:var(--muted);margin:-.4em 0 1em}
+textarea,input[type=text]{width:100%;font:inherit;font-size:1.05em;border:1.5px solid var(--rule);border-radius:1em;padding:.9em 1em;background:var(--card);color:var(--ink);outline:none}
+textarea:focus,input[type=text]:focus{border-color:var(--orange)}
+textarea{min-height:8em;resize:vertical}
+.palavras input{margin-bottom:.6em}
+.escala{display:grid;gap:.5em}
+.escala.e5{grid-template-columns:repeat(5,1fr)}
+.escala.e10{grid-template-columns:repeat(6,1fr)}
+.escala button{aspect-ratio:1;border:1.5px solid var(--rule);background:var(--card);border-radius:.9em;font:inherit;font-weight:700;font-size:1.25em;color:var(--ink);cursor:pointer}
+.escala button.sel{background:var(--orange);border-color:var(--orange);color:#fff}
+.extremos{display:flex;justify-content:space-between;font-size:.78em;color:var(--muted);margin-top:.5em}
+.rank{display:flex;align-items:center;gap:.7em;background:var(--card);border:1.5px solid var(--rule);border-radius:1em;padding:.75em .8em;margin-bottom:.55em}
+.rank .p{flex:none;width:1.9em;height:1.9em;border-radius:50%;background:var(--orange);color:#fff;font-weight:700;display:grid;place-items:center;font-size:.9em}
+.rank .t{flex:1}
+.rank button{flex:none;width:2.3em;height:2.3em;border-radius:.7em;border:1.5px solid var(--rule);background:#fff;font-size:1em;cursor:pointer;color:var(--ink)}
+.rank button:disabled{opacity:.3}
+nav{position:fixed;left:0;right:0;bottom:0;padding:.9em 1.2em calc(.9em + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--paper) 30%)}
+#enviar{width:100%;max-width:30em;display:block;margin:0 auto;border:0;border-radius:1em;background:var(--orange);color:#fff;font:inherit;font-weight:700;font-size:1.05em;padding:1em;cursor:pointer;box-shadow:0 .6em 1.4em rgba(229,102,44,.35)}
+#enviar:disabled{background:#E3C7B6;box-shadow:none}
+.fim{text-align:center;padding-top:2.5em}
+.fim .ok{width:4.5em;height:4.5em;border-radius:50%;background:var(--orange);display:grid;place-items:center;margin:0 auto 1.2em;animation:pop .6s cubic-bezier(.2,.9,.3,1.3)}
+.fim .ok svg{width:2.2em;height:2.2em}
+@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
+.fim h2{font-size:1.4em;margin:.2em 0}
+.fim p{color:var(--body)}
+.oculto{display:none!important}
+.erro{background:#FBE3D6;color:#B04A1C;border-radius:.8em;padding:.8em 1em;margin-top:1em;font-size:.9em}
+.aviso{text-align:center;padding-top:3em;color:var(--body)}
+.passo{font-size:.72em;letter-spacing:.18em;font-weight:700;color:var(--orange);text-transform:uppercase;margin:.2em 0 .3em}
+</style>
+</head>
+<body>
+<header>
+  <div class="marca"><img src="../logo-gt-mark.png" alt=""><div><b>GINO TERENTIM</b><span>RETHINKING LEARNING</span></div></div>
+  <div class="evento" id="evento"></div>
+</header>
+<main id="area"><div class="aviso">Carregando…</div></main>
+<nav id="nav" class="oculto"><button id="enviar" disabled>Enviar</button></nav>
+<script src="../v2/qrcode.js"></script>
+<script src="../v2/comum.js"></script>
+<script>
+let ID = parametro("i");
+const EV = parametro("e");
+let CFG = null, resp = null, FILA = [], POS = 0;
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+const chave = () => "pulso_r_" + ID;
+function pronto() {
+  const t = CFG.tipo;
+  if (t === "multipla" || t === "escala5" || t === "escala10") return resp !== null;
+  if (t === "varias") return Array.isArray(resp) && resp.length > 0;
+  if (t === "nuvem") return Array.isArray(resp) && resp.some(p => p.trim());
+  if (t === "aberta") return typeof resp === "string" && resp.trim().length > 1;
+  if (t === "ranking") return Array.isArray(resp);
+  return false;
+}
+function botao() { $("#enviar").disabled = !pronto(); }
+function montar() {
+  const t = CFG.tipo, el = $("#area");
+  el.innerHTML = `${FILA.length > 1 ? `<div class="passo">${POS + 1} de ${FILA.length}</div>` : ""}<h1>${esc(CFG.pergunta)}</h1><div id="campo"></div><div id="erro" class="erro oculto"></div>`;
+  $("#enviar").textContent = FILA.length > 1 && POS < FILA.length - 1 ? "Enviar e continuar" : "Enviar";
+  const c = $("#campo");
+  if (t === "multipla" || t === "varias") {
+    if (t === "varias") c.insertAdjacentHTML("beforebegin", '<p class="dica">Escolha quantas quiser.</p>');
+    resp = t === "varias" ? [] : null;
+    CFG.opcoes.forEach((o, i) => {
+      const b = document.createElement("button"); b.className = "opc" + (t === "varias" ? " q" : "");
+      b.innerHTML = `<span class="m"></span><span>${esc(o)}</span>`;
+      b.onclick = () => {
+        if (t === "varias") { resp = resp.includes(i) ? resp.filter(x => x !== i) : resp.concat(i); b.classList.toggle("sel"); }
+        else { resp = i; $$("#campo .opc").forEach(x => x.classList.remove("sel")); b.classList.add("sel"); }
+        botao();
+      };
+      c.appendChild(b);
+    });
+  } else if (t === "nuvem") {
+    c.insertAdjacentHTML("beforebegin", '<p class="dica">Até três palavras, uma em cada campo.</p>');
+    c.className = "palavras"; resp = ["", "", ""];
+    for (let i = 0; i < 3; i++) {
+      const inp = document.createElement("input"); inp.type = "text"; inp.maxLength = 30; inp.placeholder = `Palavra ${i + 1}`;
+      inp.oninput = () => { resp[i] = inp.value; botao(); }; c.appendChild(inp);
+    }
+  } else if (t === "escala5" || t === "escala10") {
+    const ini = t === "escala5" ? 1 : 0, fim = t === "escala5" ? 5 : 10;
+    const g = document.createElement("div"); g.className = "escala " + (t === "escala5" ? "e5" : "e10");
+    for (let v = ini; v <= fim; v++) {
+      const b = document.createElement("button"); b.textContent = v;
+      b.onclick = () => { resp = v; $$(".escala button").forEach(x => x.classList.remove("sel")); b.classList.add("sel"); botao(); };
+      g.appendChild(b);
+    }
+    c.appendChild(g);
+    const ext = CFG.opcoes.length >= 2 ? CFG.opcoes : (t === "escala5" ? ["Discordo totalmente", "Concordo totalmente"] : ["Nada provável", "Muito provável"]);
+    c.insertAdjacentHTML("beforeend", `<div class="extremos"><span>${esc(ext[0])}</span><span>${esc(ext[1])}</span></div>`);
+  } else if (t === "aberta") {
+    const ta = document.createElement("textarea"); ta.maxLength = 400; ta.placeholder = "Escreva aqui";
+    ta.oninput = () => { resp = ta.value; botao(); }; c.appendChild(ta);
+  } else if (t === "ranking") {
+    c.insertAdjacentHTML("beforebegin", '<p class="dica">Ordene do mais importante (1) para o menos importante.</p>');
+    resp = CFG.opcoes.map((_, i) => i);
+    const desenhar = () => {
+      c.innerHTML = "";
+      resp.forEach((oi, pos) => {
+        const d = document.createElement("div"); d.className = "rank";
+        d.innerHTML = `<span class="p">${pos + 1}</span><span class="t">${esc(CFG.opcoes[oi])}</span><button aria-label="Subir" ${pos === 0 ? "disabled" : ""}>↑</button><button aria-label="Descer" ${pos === resp.length - 1 ? "disabled" : ""}>↓</button>`;
+        const [up, dn] = d.querySelectorAll("button");
+        up.onclick = () => { [resp[pos - 1], resp[pos]] = [resp[pos], resp[pos - 1]]; desenhar(); };
+        dn.onclick = () => { [resp[pos + 1], resp[pos]] = [resp[pos], resp[pos + 1]]; desenhar(); };
+        c.appendChild(d);
+      });
+    };
+    desenhar();
+  }
+  $("#nav").classList.remove("oculto"); botao();
+}
+function agradecer() {
+  if (FILA.length > 1 && POS < FILA.length - 1) { POS++; abrir(); return; }
+  $("#nav").classList.add("oculto");
+  const outra = CFG.tipo === "nuvem" || CFG.tipo === "aberta";
+  $("#area").innerHTML = `<div class="fim"><div class="ok">${CHECK}</div><h2>Resposta enviada.</h2><p>Obrigado. Acompanhe o resultado no telão.</p>${outra ? '<p><button class="opc" id="outra" style="justify-content:center;max-width:16em;margin:1.4em auto 0">Enviar outra resposta</button></p>' : ""}</div>`;
+  if (outra) $("#outra").onclick = () => montar();
+}
+$("#enviar").onclick = async () => {
+  if (!pronto()) return;
+  const b = $("#enviar"); b.disabled = true; b.textContent = "Enviando…"; $("#erro").classList.add("oculto");
+  let r = resp; if (CFG.tipo === "nuvem") r = resp.map(p => p.trim()).filter(Boolean);
+  for (let t = 0; t < 3; t++) {
+    try { const j = await chamar({acao: "responder", i: ID, aparelho: aparelho(), resposta: r}); if (j.ok) { try { localStorage.setItem(chave(), "1"); } catch (e) {} agradecer(); return; } if (j.erro === "encerrada") { encerrada(); return; } } catch (e) {}
+    await new Promise(res => setTimeout(res, 1200 * (t + 1)));
+  }
+  const e = $("#erro"); e.textContent = "A conexão falhou. Toque em Enviar de novo; sua resposta continua aqui."; e.classList.remove("oculto");
+  b.textContent = "Enviar"; botao();
+};
+function abrir() {
+  CFG = FILA[POS]; ID = CFG.id; const rot = FILA.length > 1 && CFG.eventoNome ? CFG.eventoNome : CFG.titulo; document.title = "Pulso · " + rot; $("#evento").textContent = rot;
+  if (CFG.status !== "Ativa") return encerrada();
+  let ja = false; try { ja = localStorage.getItem(chave()) === "1"; } catch (e) {}
+  if (ja && !(CFG.tipo === "nuvem" || CFG.tipo === "aberta") && POS === FILA.length - 1) return agradecer();
+  if (ja && !(CFG.tipo === "nuvem" || CFG.tipo === "aberta")) { POS++; return abrir(); }
+  montar(); window.scrollTo(0, 0);
+}
+function encerrada() { $("#nav").classList.add("oculto"); $("#area").innerHTML = '<div class="aviso"><h1>Esta interação foi encerrada.</h1><p>Obrigado pelo interesse.</p></div>'; }
+(async () => {
+  if (!ID && !EV) { $("#area").innerHTML = '<div class="aviso">Link incompleto. Confira o QR code.</div>'; return; }
+  try {
+    if (EV) {
+      const s = await chamar({acao: "sequencia", e: EV});
+      if (!s.ok) { $("#area").innerHTML = '<div class="aviso">Evento não encontrado. Confira o QR code.</div>'; return; }
+      FILA = s.interacoes; POS = 0;
+      if (!FILA.length) { $("#evento").textContent = s.evento.nome; return encerrada(); }
+      const pend = FILA.findIndex(x => { try { return localStorage.getItem("pulso_r_" + x.id) !== "1"; } catch (e) { return true; } });
+      POS = pend < 0 ? FILA.length - 1 : pend; abrir(); return;
+    }
+    const j = await chamar({acao: "config", i: ID});
+    if (!j.ok) { $("#area").innerHTML = '<div class="aviso">Interação não encontrada. Confira o QR code.</div>'; return; }
+    FILA = [j.interacao]; POS = 0; abrir();
+  } catch (e) { $("#area").innerHTML = '<div class="aviso">Sem conexão no momento. Tente de novo em alguns segundos.</div>'; }
+})();
+</script>
+</body>
+</html>

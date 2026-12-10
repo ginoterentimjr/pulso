@@ -9,81 +9,120 @@
 @font-face{font-family:Poppins;src:url(../fonts/Poppins-Regular.ttf)}
 @font-face{font-family:Poppins;font-weight:700;src:url(../fonts/Poppins-Bold.ttf)}
 html,body{margin:0;height:100%;background:#1B1512;overflow:hidden;font-family:Poppins,system-ui,sans-serif}
+body.envio{background:transparent}
 iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block}
-.escolha{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:1.2em;color:#FBEEE5;font-size:min(2vw,3.4vh)}
+.escolha{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:.9em;color:#FBEEE5;font-size:min(1.8vw,3.2vh);padding:1em;text-align:center}
 .escolha.on{display:flex}
-.escolha img{height:3.2em}
-.escolha h1{margin:0;font-size:1.5em}
+.escolha img{height:3em}
+.escolha h1{margin:0;font-size:1.4em}
 .escolha h1 em{font-style:normal;color:#E5662C}
-.escolha select,.escolha button{font:inherit;font-size:.9em;padding:.5em .9em;border-radius:.5em;border:1px solid #C9A24D;background:#2A211C;color:#FBEEE5}
-.escolha button{background:#E5662C;border-color:#E5662C;color:#fff;font-weight:700;cursor:pointer}
-.trocar{position:fixed;right:.6em;bottom:.6em;font:12px Poppins,system-ui;color:#8A7D72;background:rgba(27,21,18,.85);border:1px solid #3A302A;border-radius:.6em;padding:.35em .7em;cursor:pointer;opacity:0;transition:opacity .2s}
+.escolha p{margin:0;color:#BFAE9C;font-size:.8em;max-width:34em}
+.escolha input[type=text]{font:inherit;font-size:.95em;padding:.5em .8em;border-radius:.5em;border:1px solid #C9A24D;background:#2A211C;color:#FBEEE5;width:18em;text-align:center}
+.escolha label{font-size:.75em;color:#E8DCCD;display:flex;gap:.5em;align-items:center}
+.escolha button{font:inherit;font-size:.9em;padding:.5em 1.1em;border-radius:.5em;border:0;background:#E5662C;color:#fff;font-weight:700;cursor:pointer}
+.erro{color:#F39A6B;font-size:.75em;min-height:1.2em}
+.trocar{position:fixed;right:.6em;bottom:.6em;font:12px Poppins,system-ui;color:#8A7D72;background:rgba(27,21,18,.85);border:1px solid #3A302A;border-radius:.6em;padding:.35em .7em;cursor:pointer;opacity:0;transition:opacity .2s;z-index:5}
 body.edicao:hover .trocar{opacity:1}
+.ponto{position:fixed;inset:0;display:none;align-items:center;justify-content:center}
+body.envio .ponto{display:flex}
+.ponto i{width:46%;max-width:14px;aspect-ratio:1;border-radius:50%;background:#8A7D72;opacity:.55}
+.ponto i.ok{background:#5E7D52;opacity:.9}
+.ponto i.aviso{background:#C9A24D;opacity:.9}
+.ponto i.falha{background:#B04A1C;opacity:.9}
+.ponto i.vai{animation:pisca 1s infinite}
+@keyframes pisca{50%{opacity:.2}}
+body.envio.edicao .ponto::after{content:"Pulso · envio do relatório";position:fixed;bottom:0;left:0;right:0;font:10px Poppins;color:#8A7D72;text-align:center}
 </style>
 </head>
 <body>
 <iframe id="painel" title="Pulso" allow="fullscreen"></iframe>
+<div class="ponto"><i id="ponto" title="Pulso"></i></div>
 <div class="escolha" id="escolha">
   <img src="../logo-gt-mark.png" alt="">
-  <h1>Pulso: <em>qual interação este slide mostra?</em></h1>
-  <select id="lista"></select>
-  <button id="usar">Mostrar neste slide</button>
+  <h1>Pulso: <em>o que este slide faz?</em></h1>
+  <p>Cole o código copiado no painel administrativo do Pulso. "P-…" mostra o painel ao vivo de uma interação; "E-…" envia o relatório do evento quando este slide aparece na apresentação.</p>
+  <input type="text" id="codigo" placeholder="P-abc123 ou E-evento-chave" autocomplete="off" spellcheck="false">
+  <label><input type="checkbox" id="sai"> O slide anterior mostra o código grande; aqui ele sobe para o canto</label>
+  <div class="erro" id="erro"></div>
+  <button id="usar">Usar neste slide</button>
 </div>
-<button class="trocar" id="trocar" title="Escolher outra interação do Pulso">Trocar interação</button>
+<button class="trocar" id="trocar" title="Configurar este slide do Pulso">Configurar</button>
 <script>
 const $ = s => document.querySelector(s);
 const url = new URLSearchParams(location.search);
-let EVENTOS = {}, iniciado = false;
+let MODO = null, iniciado = false, emApresentacao = false, enviado = false, ultimo = null;
 function cfg() { try { return Office.context.document.settings; } catch (e) { return null; } }
-function mostrar(id) {
-  ultimoId = id;
-  $("#escolha").classList.remove("on");
-  let sai = url.get("sai") === "1";
-  try { const s = cfg(); if (s && s.get("inicio") === "sai") sai = true; } catch (e) {}
-  const alvo = `../?e=${encodeURIComponent(id)}&embed=1${sai ? "&sai=1" : ""}&v=${Date.now()}`;
-  $("#painel").src = alvo;
+function guardar(pares) { const s = cfg(); if (!s) return; for (const [k, v] of Object.entries(pares)) { if (v == null) s.remove(k); else s.set(k, v); } s.saveAsync(() => {}); }
+function ler(k) { const s = cfg(); try { return s ? s.get(k) : null; } catch (e) { return null; } }
+
+// ---- painel ao vivo
+function mostrarPainel() {
+  const i = ler("interacao"), legado = ler("evento") || url.get("e");
+  const sai = ler("inicio") === "sai" || url.get("sai") === "1";
+  $("#escolha").classList.remove("on"); document.body.classList.remove("envio");
+  if (i) { MODO = "painel"; $("#painel").src = `../p/?i=${encodeURIComponent(i)}&embed=1${sai ? "&sai=1" : ""}&v=${Date.now()}`; return true; }
+  if (legado) { MODO = "legado"; $("#painel").src = `../?e=${encodeURIComponent(legado)}&embed=1${sai ? "&sai=1" : ""}&v=${Date.now()}`; return true; }
+  return false;
 }
-function escolher() {
-  const l = $("#lista"); l.innerHTML = "";
-  for (const [k, v] of Object.entries(EVENTOS)) { const o = document.createElement("option"); o.value = k; o.textContent = `${v.nome} · ${v.cliente}`; l.appendChild(o); }
-  $("#escolha").classList.add("on");
+
+// ---- envio do relatório: só dispara na apresentação de slides, nunca na edição
+async function api() { const r = await fetch("../config.json?v=" + Date.now(), {cache: "no-store"}); return (await r.json()).api; }
+async function disparar() {
+  const env = ler("envio"); if (!env || enviado || !emApresentacao || document.hidden) return;
+  enviado = true; const p = $("#ponto"); p.className = "vai";
+  try {
+    const r = await fetch(await api(), {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"}, body: JSON.stringify({acao: "gatilho", e: env.e, chave: env.chave})});
+    const j = await r.json();
+    p.className = j.ok && (j.situacao === "agendado" || j.situacao === "ja_enviado") ? "ok" : (j.ok ? "aviso" : "falha");
+    p.title = j.situacao || j.erro || "";
+    if (!j.ok) enviado = false;
+  } catch (e) { p.className = "falha"; enviado = false; }
+}
+function modoEnvio() {
+  if (!ler("envio")) return false;
+  MODO = "envio"; $("#escolha").classList.remove("on"); document.body.classList.add("envio"); $("#painel").removeAttribute("src");
+  disparar(); return true;
+}
+
+function iniciar() {
+  if (iniciado) return; iniciado = true;
+  if (!modoEnvio() && !mostrarPainel()) $("#escolha").classList.add("on");
 }
 $("#usar").onclick = () => {
-  const id = $("#lista").value, s = cfg();
-  if (s) { s.set("evento", id); s.saveAsync(() => {}); }
-  mostrar(id);
+  const c = $("#codigo").value.trim(); $("#erro").textContent = "";
+  if (/^P-[a-z0-9]{4,12}$/i.test(c)) {
+    guardar({interacao: c.slice(2), envio: null, evento: null, inicio: $("#sai").checked ? "sai" : null}); mostrarPainel();
+  } else if (/^E-.+-[A-Za-z0-9]{12}$/.test(c)) {
+    guardar({envio: {e: c.slice(2, -13), chave: c.slice(-12)}, interacao: null, evento: null}); modoEnvio();
+  } else $("#erro").textContent = "Código não reconhecido. Copie de novo no painel administrativo.";
 };
-$("#trocar").onclick = escolher;
-async function iniciar() {
-  if (iniciado) return; iniciado = true;
-  try { EVENTOS = await (await fetch("../eventos.json", {cache: "no-store"})).json(); } catch (e) { EVENTOS = {}; }
-  const s = cfg();
-  let id = url.get("e") || (s && s.get("evento"));
-  const ids = Object.keys(EVENTOS);
-  if (!id && ids.length === 1) { id = ids[0]; if (s) { s.set("evento", id); s.saveAsync(() => {}); } }
-  if (id) mostrar(id); else escolher();
-}
+$("#trocar").onclick = () => { $("#codigo").value = ""; $("#escolha").classList.add("on"); };
+
 function vista() {
+  const aplicar = v => { emApresentacao = v === "read"; document.body.classList.toggle("edicao", v === "edit"); if (emApresentacao && MODO === "envio") disparar(); };
   try {
-    Office.context.document.getActiveViewAsync(r => document.body.classList.toggle("edicao", r.value === "edit"));
-    Office.context.document.addHandlerAsync(Office.EventType.ActiveViewChanged, e => document.body.classList.toggle("edicao", e.activeView === "edit"));
+    Office.context.document.getActiveViewAsync(r => aplicar(r.value));
+    Office.context.document.addHandlerAsync(Office.EventType.ActiveViewChanged, e => aplicar(e.activeView));
   } catch (e) {}
 }
-// Passador de slides e teclado: depois de um clique no painel, o foco fica no suplemento;
-// as teclas de avançar e voltar seguem para o PowerPoint.
+// Passador e teclado: as teclas de avançar e voltar seguem para o PowerPoint.
 const AVANCA = ["ArrowRight", "ArrowDown", "PageDown", " ", "Enter", "n", "N"], VOLTA = ["ArrowLeft", "ArrowUp", "PageUp", "Backspace", "p", "P"];
 function navegar(d) { try { Office.context.document.goToByIdAsync(d > 0 ? Office.Index.Next : Office.Index.Previous, Office.GoToType.Index, () => {}); } catch (e) {} }
 function teclas(doc) {
   if (!doc || doc.__pulsoTeclas) return; doc.__pulsoTeclas = true;
   doc.addEventListener("keydown", e => {
+    if (e.target && e.target.tagName === "INPUT") return;
     if (AVANCA.includes(e.key)) { e.preventDefault(); e.stopPropagation(); navegar(1); }
     else if (VOLTA.includes(e.key)) { e.preventDefault(); e.stopPropagation(); navegar(-1); }
   }, true);
 }
 teclas(document);
-// Ao voltar a este slide, o painel recomeça (no modo "sai", o código sobe de novo para o canto).
-let ultimoId = null;
-document.addEventListener("visibilitychange", () => { if (!document.hidden && ultimoId) mostrar(ultimoId); });
+// Ao voltar a este slide: o painel recomeça (no modo "sai", o código sobe de novo) e o envio confere se já saiu.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  if (MODO === "painel" || MODO === "legado") mostrarPainel();
+  if (MODO === "envio") disparar();
+});
 $("#painel").addEventListener("load", () => { try { teclas($("#painel").contentDocument); } catch (e) {} });
 if (window.Office && Office.onReady) Office.onReady(() => { vista(); iniciar(); });
 setTimeout(iniciar, 2500);
