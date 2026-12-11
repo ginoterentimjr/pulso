@@ -9,7 +9,7 @@
 var VERSAO = '2026-12-10';
 var BASE = 'https://ginoterentimjr.github.io/pulso/';
 var IMG = BASE + 'img/relatorio/';
-var MODELO_IA = 'claude-sonnet-5-5';
+var MODELO_IA = 'claude-opus-5-5';
 var MODELO_IA_RESERVA = 'claude-haiku-5-5';
 var TIPOS = ['multipla', 'varias', 'nuvem', 'escala5', 'escala10', 'aberta', 'ranking'];
 var NOME_TIPO = {multipla: 'Múltipla escolha', varias: 'Várias escolhas', nuvem: 'Nuvem de palavras', escala5: 'Escala de 1 a 5',
