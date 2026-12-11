@@ -242,7 +242,20 @@ async function atualizar() {
 document.addEventListener("keydown", e => { const k = e.key.toLowerCase(); if (k === "q") palco(!$("#palco").classList.contains("on")); if (k === "escape") palco(false); if (k === "f" && !EMBED) { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); } });
 $("#abrirQR").onclick = () => palco(true);
 $("#palco").onclick = () => palco(false);
-(async () => {
+// Modo protótipo: o painel administrativo envia a interação e respostas fictícias; nada é lido do serviço.
+if (parametro("demo") !== null) {
+  document.body.classList.add("embed"); $("#palco").classList.remove("on");
+  $("#hora").textContent = "Protótipo com respostas fictícias"; $("#rodape").textContent = "Assim a tela aparece no slide durante a dinâmica.";
+  addEventListener("message", ev => {
+    const m = ev.data || {}; if (m.tipo !== "pulso-demo") return;
+    CFG = m.interacao; assinatura = ""; $("#dados").innerHTML = "";
+    $("#evento").textContent = CFG.titulo || ""; $("#pergunta").textContent = CFG.pergunta || ""; caberTitulo();
+    const link = PULSO.base + "r/?i=prototipo"; $("#qr1").innerHTML = qrSvg(link); $("#url1").textContent = "ginoterentimjr.github.io/pulso/r/?i=…";
+    const d = m.dados; $("#total").textContent = d.total; $("#totalRot").textContent = plural(d.total, "resposta", "respostas");
+    requestAnimationFrame(() => desenhar(d));
+  });
+  parent.postMessage({tipo: "pulso-demo-pronto"}, "*");
+} else (async () => {
   if (!ID) { $("#dados").innerHTML = '<div class="vazio">Informe a interação no endereço (?i=…).</div>'; return; }
   try {
     const j = await chamar({acao: "config", i: ID});

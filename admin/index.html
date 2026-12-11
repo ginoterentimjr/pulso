@@ -76,6 +76,47 @@ textarea{min-height:70px;resize:vertical}
 .envios{width:100%;border-collapse:collapse;background:var(--card);border-radius:8px}
 .aviso{background:#FBEDE4;border-left:4px solid var(--orange);padding:10px 14px;border-radius:6px;font-size:13px;color:var(--body);margin:10px 0}
 .ok{background:#E8F0E3;border-left-color:var(--verde)}
+/* estúdio do questionário */
+.estudio{display:grid;grid-template-columns:minmax(300px,1fr) minmax(340px,1.15fr);gap:16px;align-items:start}
+.conversa{background:var(--card);border:1px solid var(--rule);border-radius:12px;display:flex;flex-direction:column;height:560px}
+.msgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:88%;padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.45;white-space:pre-wrap}
+.msg.ia{background:#F2ECE4;color:var(--ink);align-self:flex-start;border-bottom-left-radius:4px}
+.msg.gino{background:var(--dark);color:var(--creme);align-self:flex-end;border-bottom-right-radius:4px}
+.msg.pensando{color:var(--muted);font-style:italic;background:transparent}
+.entrada{border-top:1px solid var(--rule);padding:10px}
+.entrada textarea{min-height:64px;font-size:13.5px}
+.entrada .barra{margin-top:8px;justify-content:space-between}
+.mic{display:inline-flex;align-items:center;gap:6px}
+.mic svg{width:15px;height:15px}
+.mic.on{background:var(--terra);border-color:var(--terra);color:#fff}
+.dica{font-size:11.5px;color:var(--muted);margin:0 0 10px}
+.prop{display:flex;flex-direction:column;gap:8px;max-height:560px;overflow:auto;padding-right:4px}
+.pc{background:var(--card);border:1px solid var(--rule);border-left:4px solid var(--rule);border-radius:10px;padding:10px 12px;cursor:pointer}
+.pc.sel{border-left-color:var(--orange);box-shadow:0 2px 12px rgba(42,33,28,.08)}
+.pc.arrastando{opacity:.4}
+.pc .top{display:grid;grid-template-columns:18px 26px 1fr auto;gap:8px;align-items:center}
+.pc .alca{cursor:grab;color:var(--muted);font-size:16px;line-height:1;user-select:none}
+.pc .num{width:24px;height:24px;border-radius:50%;background:var(--pet);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
+.pc .tp{font-size:11px;color:var(--muted)}
+.pc .tp b{color:var(--pet);font-weight:700}
+.pc .rem{border:0;background:transparent;color:var(--terra);font-size:12px;padding:2px 6px}
+.pc .corpo{margin-top:8px;display:grid;gap:6px}
+.pc .corpo input,.pc .corpo textarea,.pc .corpo select{font-size:12.5px;padding:6px 8px}
+.pc .corpo textarea{min-height:48px}
+.pc .duo{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pc:not(.sel) .corpo{display:none}
+.pc .resumo{font-size:13px;margin-top:6px;color:var(--ink)}
+.pc.sel .resumo{display:none}
+.previas{grid-column:1/-1;display:grid;grid-template-columns:1fr 250px;gap:16px;align-items:start}
+.tela{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;border:1px solid var(--rule);background:var(--dark);box-shadow:0 6px 24px rgba(42,33,28,.12)}
+.tela iframe,.cel iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.cel{position:relative;width:250px;aspect-ratio:9/19;border-radius:28px;overflow:hidden;border:8px solid #1B1512;background:#fff;box-shadow:0 6px 24px rgba(42,33,28,.18)}
+.rot{font-size:10.5px;font-weight:700;letter-spacing:.2em;color:var(--muted);text-transform:uppercase;margin:0 0 6px}
+.estado{font-size:12px;padding:3px 10px;border-radius:12px;background:#FBEDE4;color:var(--terra);font-weight:700;margin-left:8px}
+.estado.ok{background:#E8F0E3;color:var(--verde)}
+.ev .mini{float:right;display:flex;gap:4px;margin-top:-2px}
+.ev .mini button{padding:2px 7px;font-size:11px;border-radius:6px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--dark);color:var(--creme);padding:10px 18px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
 #toast.on{opacity:1}
 .login{max-width:420px;margin:80px auto;background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:26px}
@@ -132,8 +173,13 @@ function seloIA(j) {
 }
 function ev() { return EST.eventos.find(e => e.id === SEL); }
 function lista() {
-  $("#lista").innerHTML = EST.eventos.slice().reverse().map(e => `<div class="ev ${e.id === SEL ? "sel" : ""}" data-id="${e.id}"><b>${esc(e.nome)}</b><small>${esc(e.cliente || "")}${e.data ? " · " + dataBR(e.data) : ""}</small><div style="margin-top:5px"><span class="pill p-${e.status}">${e.status}</span>${e.enviado_em ? '<span class="pill p-env">relatório enviado</span>' : ""}<small> ${e.pessoas} ${plural(e.pessoas, "pessoa", "pessoas")}</small></div></div>`).join("") || '<p style="color:var(--muted);font-size:12.5px">Nenhum evento ainda.</p>';
+  $("#lista").innerHTML = EST.eventos.slice().reverse().map(e => `<div class="ev ${e.id === SEL ? "sel" : ""}" data-id="${e.id}"><span class="mini"><button data-m="dup" title="Duplicar o evento, sem respostas">Duplicar</button><button data-m="exc" class="perigo" title="Excluir o evento">Excluir</button></span><b>${esc(e.nome)}</b><small>${esc(e.cliente || "")}${e.data ? " · " + dataBR(e.data) : ""}</small><div style="margin-top:5px"><span class="pill p-${e.status}">${e.status}</span>${e.enviado_em ? '<span class="pill p-env">relatório enviado</span>' : ""}<small> ${e.pessoas} ${plural(e.pessoas, "pessoa", "pessoas")}</small></div></div>`).join("") || '<p style="color:var(--muted);font-size:12.5px">Nenhum evento ainda.</p>';
   $$(".ev").forEach(d => d.onclick = () => { SEL = d.dataset.id; EDIT = null; lista(); detalhe(SEL); });
+  $$(".ev .mini button").forEach(b => b.onclick = async x => {
+    x.stopPropagation(); const id = b.closest(".ev").dataset.id, e = EST.eventos.find(v => v.id === id);
+    if (b.dataset.m === "dup") { const j = await acao({acao: "duplicar", tipo: "evento", id}, "Evento duplicado, sem respostas e sem destinatários."); if (j && j.id) { SEL = j.id; await carregar(); } }
+    else if (confirm(`Excluir "${e.nome}", com todas as interações e respostas? Não há como desfazer.`)) { await acao({acao: "excluir", tipo: "evento", id}, "Evento excluído.", false); if (SEL === id) SEL = null; await carregar(false); }
+  });
 }
 const dataBR = d => { const m = String(d || "").match(/(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : d; };
 function codigoEnvio(e) { return `E-${e.id}-${e.chave}`; }
@@ -161,7 +207,10 @@ function detalhe(id) {
   </div>
   <div class="barra"><button class="pri" id="salvarEv">Salvar evento</button><button id="dupEv">Duplicar</button><button id="resEv" class="perigo">Resetar respostas</button><button id="excEv" class="perigo">Excluir evento</button></div>
 
-  <div class="sob">Interações · ${e.interacoes.length}</div>
+  <div class="sob">Questionário · montagem com a IA<span class="estado oculto" id="estEstado"></span></div>
+  <div id="estudio"></div>
+
+  <div class="sob">Interações publicadas · ${e.interacoes.length}</div>
   <div id="its">${e.interacoes.map((i, k) => cartaoIt(i, k, e.interacoes.length)).join("") || '<p style="color:var(--muted)">Nenhuma interação ainda.</p>'}</div>
   <div id="novaIt"></div>
   <div class="barra"><button class="esc" id="addIt">+ Nova interação</button></div>
@@ -215,6 +264,7 @@ function ligar(e) {
   $("#resEv").onclick = () => confirm(`Apagar todas as respostas de "${e.nome}"? O relatório poderá ser enviado de novo.`) && acao({acao: "resetar", tipo: "evento", id: e.id}, "Respostas apagadas.");
   $("#excEv").onclick = () => confirm(`Excluir "${e.nome}", com todas as interações e respostas? Não há como desfazer.`) && acao({acao: "excluir", tipo: "evento", id: e.id}, "Evento excluído.").then(() => { SEL = null; carregar(false); });
   $("#codEnvio").onclick = () => copiar(codigoEnvio(e), "Código do slide de envio copiado.");
+  estudio(e);
   $$(".cod[data-cp]").forEach(c => c.onclick = () => copiar(c.dataset.cp, "Código do painel copiado."));
   $("#ag_buscar").onclick = async () => {
     $("#agenda").innerHTML = '<p style="font-size:12.5px;color:var(--muted)">Buscando na agenda…</p>';
@@ -278,6 +328,156 @@ $("#btnIA").onclick = async () => {
   if (j && j.erro === "formato") toast("A chave precisa começar com sk-ant-.");
 };
 (async () => { if (!TOKEN) { $("#login").classList.remove("oculto"); return; } try { await carregar(); } catch (e) { sair(); } })();
+
+// ============================================================ estúdio: montar o questionário conversando com a IA
+const GRAFICO = {multipla: "barras por opção", varias: "barras por opção", ranking: "barras por pontos", escala5: "colunas com a média", escala10: "colunas com a média", nuvem: "nuvem de palavras", aberta: "mural de respostas"};
+const EXT_PADRAO = {escala5: ["Discordo totalmente", "Concordo totalmente"], escala10: ["Nada provável", "Muito provável"]};
+let EST_E = null, RASC = [], MSGS = [], ATUAL = 0, OUVINDO = null;
+const chaveEst = id => "pulso_estudio_" + id;
+const doEvento = e => e.interacoes.map(i => ({id: i.id, tipo: i.tipo, titulo: i.titulo || "", pergunta: i.pergunta, opcoes: (i.opcoes || []).slice()}));
+function guardarEst() { try { localStorage.setItem(chaveEst(EST_E.id), JSON.stringify({RASC, MSGS})); } catch (x) {} marcarEstado(); }
+function alterado() { return JSON.stringify(RASC) !== JSON.stringify(doEvento(EST_E)); }
+function marcarEstado() {
+  const b = $("#estEstado"); if (!b) return;
+  b.classList.remove("oculto"); b.classList.toggle("ok", !alterado());
+  b.textContent = alterado() ? "proposta ainda não aplicada" : "igual ao evento publicado";
+}
+function estudio(e) {
+  EST_E = e; let salvo = null; try { salvo = JSON.parse(localStorage.getItem(chaveEst(e.id)) || "null"); } catch (x) {}
+  RASC = salvo ? salvo.RASC : doEvento(e); MSGS = salvo ? salvo.MSGS : [];
+  if (!MSGS.length) MSGS.push({papel: "ia", texto: RASC.length
+    ? "Este é o questionário atual do evento. Peça o que quiser mudar: trocar o tipo de gráfico, reescrever uma pergunta, incluir ou retirar opções, mudar a ordem. Também posso sugerir melhorias."
+    : "Conte o objetivo da dinâmica e o que quer descobrir com a plateia. Eu proponho as perguntas e o gráfico de cada uma; você vê a tela ao lado e ajusta comigo até ficar do seu jeito. Pode escrever ou clicar em Falar."});
+  ATUAL = Math.min(ATUAL, Math.max(0, RASC.length - 1));
+  $("#estudio").innerHTML = `
+  <div class="estudio">
+    <div class="conversa"><div class="msgs" id="msgs"></div>
+      <div class="entrada"><textarea id="pedido" placeholder="Por exemplo: quero três perguntas sobre prontidão para IA, uma nuvem de palavras e uma aberta sobre o próximo passo."></textarea>
+        <div class="barra"><button class="mic" id="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span>Falar</span></button><button class="pri" id="enviarIA">Enviar</button></div></div></div>
+    <div><p class="dica">Arraste pelas três linhas para mudar a ordem. Clique numa pergunta para editar e ver a tela dela abaixo.</p>
+      <div class="prop" id="prop"></div>
+      <div class="barra"><button id="addProp">+ Pergunta</button><button class="pri" id="aceitar">Aceitar e aplicar ao evento</button><button id="descartar">Descartar alterações</button></div></div>
+    <div class="previas"><div><p class="rot">No slide, durante a dinâmica</p><div class="tela"><iframe id="pvTela" title="Prévia do telão"></iframe></div></div>
+      <div><p class="rot">No celular</p><div class="cel"><iframe id="pvCel" title="Prévia do celular"></iframe></div></div></div>
+  </div>`;
+  desenharMsgs(); desenharProp();
+  $("#pvTela").src = "../p/?demo=1&v=" + Date.now(); $("#pvCel").src = "../r/?demo=1&v=" + Date.now();
+  $("#enviarIA").onclick = conversar;
+  $("#pedido").onkeydown = x => { if (x.key === "Enter" && (x.metaKey || x.ctrlKey)) conversar(); };
+  $("#mic").onclick = microfone;
+  $("#addProp").onclick = () => { RASC.push({id: "", tipo: "multipla", titulo: "", pergunta: "Nova pergunta", opcoes: ["Opção 1", "Opção 2"]}); ATUAL = RASC.length - 1; guardarEst(); desenharProp(); previa(); };
+  $("#descartar").onclick = () => { if (!confirm("Descartar a proposta e a conversa, voltando ao questionário publicado?")) return; try { localStorage.removeItem(chaveEst(e.id)); } catch (x) {} estudio(e); };
+  $("#aceitar").onclick = aplicar;
+  marcarEstado();
+}
+function desenharMsgs(pensando) {
+  const m = $("#msgs"); if (!m) return;
+  m.innerHTML = MSGS.map(x => `<div class="msg ${x.papel}">${esc(x.texto)}</div>`).join("") + (pensando ? '<div class="msg ia pensando">Montando a proposta…</div>' : "");
+  m.scrollTop = m.scrollHeight;
+}
+function desenharProp() {
+  const box = $("#prop"); if (!box) return;
+  box.innerHTML = RASC.map((q, k) => {
+    const escala = q.tipo === "escala5" || q.tipo === "escala10", ext = q.opcoes.length >= 2 ? q.opcoes : (EXT_PADRAO[q.tipo] || ["", ""]);
+    return `<div class="pc ${k === ATUAL ? "sel" : ""}" draggable="true" data-k="${k}">
+      <div class="top"><span class="alca" title="Arraste para mudar a ordem">☰</span><span class="num">${k + 1}</span>
+        <span class="tp"><b>${esc(TIPOS[q.tipo] || q.tipo)}</b> · ${GRAFICO[q.tipo] || ""}</span><button class="rem" data-r="${k}" title="Retirar esta pergunta">Retirar</button></div>
+      <div class="resumo">${esc(q.pergunta)}</div>
+      <div class="corpo">
+        <textarea data-c="pergunta" maxlength="300">${esc(q.pergunta)}</textarea>
+        <div class="duo"><input data-c="titulo" maxlength="60" placeholder="Título curto (telão e relatório)" value="${esc(q.titulo || "")}">
+          <select data-c="tipo">${Object.entries(TIPOS).map(([t, n]) => `<option value="${t}" ${t === q.tipo ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+        ${escala ? `<div class="duo"><input data-c="ext0" placeholder="Rótulo do menor valor" value="${esc(ext[0])}"><input data-c="ext1" placeholder="Rótulo do maior valor" value="${esc(ext[1])}"></div>`
+          : (q.tipo === "nuvem" || q.tipo === "aberta") ? "" : `<textarea data-c="opcoes" placeholder="Uma opção por linha">${esc(q.opcoes.join("\n"))}</textarea>`}
+      </div></div>`;
+  }).join("") || '<p class="dica">Ainda não há perguntas. Converse com a IA ao lado ou use + Pergunta.</p>';
+  $$("#prop .pc").forEach(c => {
+    const k = Number(c.dataset.k);
+    c.onclick = x => { if (x.target.closest("input,textarea,select,button")) return; if (ATUAL !== k) { ATUAL = k; desenharProp(); previa(); } };
+    c.querySelectorAll("[data-c]").forEach(f => {
+      const ev = f.tagName === "SELECT" ? "change" : "input";
+      f.addEventListener(ev, () => {
+        const q = RASC[k], c2 = f.dataset.c;
+        if (c2 === "pergunta" || c2 === "titulo") q[c2] = f.value;
+        else if (c2 === "opcoes") q.opcoes = f.value.split("\n").map(v => v.trim()).filter(Boolean);
+        else if (c2 === "ext0" || c2 === "ext1") { const o = q.opcoes.length >= 2 ? q.opcoes.slice(0, 2) : (EXT_PADRAO[q.tipo] || ["", ""]).slice(); o[c2 === "ext0" ? 0 : 1] = f.value; q.opcoes = o; }
+        else if (c2 === "tipo") {
+          const antes = q.tipo; q.tipo = f.value;
+          if (q.tipo === "escala5" || q.tipo === "escala10") q.opcoes = (EXT_PADRAO[q.tipo] || []).slice();
+          else if (q.tipo === "nuvem" || q.tipo === "aberta") q.opcoes = [];
+          else if (antes === "escala5" || antes === "escala10" || antes === "nuvem" || antes === "aberta" || !q.opcoes.length) q.opcoes = ["Opção 1", "Opção 2"];
+          guardarEst(); desenharProp(); previa(); return;
+        }
+        guardarEst(); previa();
+      });
+    });
+    c.addEventListener("dragstart", x => { x.dataTransfer.setData("text/plain", k); c.classList.add("arrastando"); });
+    c.addEventListener("dragend", () => c.classList.remove("arrastando"));
+    c.addEventListener("dragover", x => x.preventDefault());
+    c.addEventListener("drop", x => {
+      x.preventDefault(); const de = Number(x.dataTransfer.getData("text/plain")); if (isNaN(de) || de === k) return;
+      const [m] = RASC.splice(de, 1); RASC.splice(k, 0, m); ATUAL = k; guardarEst(); desenharProp(); previa();
+    });
+  });
+  $$("#prop .rem").forEach(b => b.onclick = x => { x.stopPropagation(); RASC.splice(Number(b.dataset.r), 1); ATUAL = Math.max(0, Math.min(ATUAL, RASC.length - 1)); guardarEst(); desenharProp(); previa(); });
+}
+// Respostas fictícias, só para o protótipo
+function ficticio(q) {
+  const n = 30, rnd = k => Array.from({length: k}, (_, i) => Math.round((Math.sin(i * 2.3 + q.pergunta.length) + 1.4) * 7) + 1);
+  if (q.tipo === "multipla") { const c = rnd(q.opcoes.length), t = c.reduce((a, b) => a + b, 0) || 1, v = c.map(x => Math.round(x / t * n)); v[0] += n - v.reduce((a, b) => a + b, 0); return {total: n, contagens: v}; }
+  if (q.tipo === "varias") return {total: n, contagens: rnd(q.opcoes.length).map(x => Math.min(n, x))};
+  if (q.tipo === "ranking") return {total: n, pontos: rnd(q.opcoes.length).map(v => v * 4)};
+  if (q.tipo === "escala5" || q.tipo === "escala10") {
+    const dist = q.tipo === "escala5" ? [2, 5, 10, 9, 4] : [0, 1, 1, 2, 2, 4, 5, 6, 4, 3, 2];
+    const ini = q.tipo === "escala5" ? 1 : 0, tot = dist.reduce((a, b) => a + b, 0), soma = dist.reduce((a, b, i) => a + b * (i + ini), 0);
+    return {total: tot, dist, media: Math.round(soma / tot * 10) / 10};
+  }
+  if (q.tipo === "nuvem") return {total: n, palavras: [["produtividade", 7], ["tempo", 5], ["oportunidade", 4], ["dúvida", 3], ["apoio", 3], ["curiosidade", 2], ["eficiência", 2], ["risco", 2], ["aprendizado", 1], ["foco", 1], ["parceria", 1], ["inovação", 1]]};
+  if (q.tipo === "aberta") return {total: 6, notas: ["Exemplo de resposta curta da plateia.", "Outra pessoa descreve uma ideia com um pouco mais de detalhe, para mostrar como o texto se acomoda no cartão.", "Uma terceira resposta, objetiva.", "Mais um exemplo de contribuição.", "Resposta fictícia para o protótipo.", "Última resposta de exemplo."]};
+  return {total: 0};
+}
+function previa() {
+  const q = RASC[ATUAL]; if (!q) return;
+  const it = {id: "prototipo", status: "Ativa", titulo: q.titulo || (TIPOS[q.tipo] || ""), pergunta: q.pergunta, tipo: q.tipo, opcoes: q.opcoes, estilo: "Claro"};
+  const msg = {tipo: "pulso-demo", interacao: it, dados: ficticio(q), evento: EST_E ? EST_E.nome : ""};
+  [$("#pvTela"), $("#pvCel")].forEach(f => { try { f && f.contentWindow && f.contentWindow.postMessage(msg, "*"); } catch (x) {} });
+}
+addEventListener("message", x => { if ((x.data || {}).tipo === "pulso-demo-pronto") previa(); });
+async function conversar() {
+  const t = $("#pedido").value.trim(); if (!t) return;
+  if (OUVINDO) OUVINDO.stop();
+  MSGS.push({papel: "gino", texto: t}); $("#pedido").value = ""; desenharMsgs(true); $("#enviarIA").disabled = true;
+  try {
+    const j = await adm({acao: "assistente", e: EST_E.id, mensagens: MSGS, rascunho: RASC}, 150000);
+    if (!j.ok) { MSGS.push({papel: "ia", texto: j.erro === "sem_ia" ? "A IA não está conectada. Use o selo no alto da página para colar a chave." : "Não consegui responder agora. Tente de novo em instantes."}); }
+    else { MSGS.push({papel: "ia", texto: j.resposta || "Proposta atualizada."}); if (j.interacoes && j.interacoes.length) { RASC = j.interacoes; ATUAL = Math.min(ATUAL, RASC.length - 1); } }
+  } catch (x) { MSGS.push({papel: "ia", texto: "Sem conexão com o serviço. Tente de novo."}); }
+  $("#enviarIA").disabled = false; guardarEst(); desenharMsgs(); desenharProp(); previa();
+}
+function microfone() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast("Este navegador não oferece ditado por voz. Use o Google Chrome."); return; }
+  if (OUVINDO) { OUVINDO.stop(); return; }
+  const r = new SR(), campo = $("#pedido"), base = campo.value ? campo.value.trim() + " " : "";
+  r.lang = "pt-BR"; r.continuous = true; r.interimResults = true; let final = "";
+  r.onresult = ev => { let prov = ""; for (let i = ev.resultIndex; i < ev.results.length; i++) { const tx = ev.results[i][0].transcript; if (ev.results[i].isFinal) final += tx; else prov += tx; } campo.value = base + final + prov; };
+  r.onend = () => { OUVINDO = null; const b = $("#mic"); if (b) { b.classList.remove("on"); b.querySelector("span").textContent = "Falar"; } };
+  r.onerror = ev => { if (ev.error === "not-allowed") toast("Permita o uso do microfone para ditar."); };
+  OUVINDO = r; r.start(); const b = $("#mic"); b.classList.add("on"); b.querySelector("span").textContent = "Ouvindo… clique para parar";
+}
+async function aplicar() {
+  if (!RASC.length) return toast("O questionário está vazio.");
+  if (RASC.some(q => !q.pergunta.trim())) return toast("Há pergunta sem texto.");
+  if (RASC.some(q => ["multipla", "varias", "ranking"].includes(q.tipo) && q.opcoes.length < 2)) return toast("Perguntas de escolha precisam de ao menos duas opções.");
+  const saem = EST_E.interacoes.filter(i => !RASC.some(q => q.id === i.id));
+  const comResp = saem.filter(i => i.respostas > 0);
+  const aviso = comResp.length ? `\n\n${comResp.length} pergunta(s) retirada(s) já têm respostas, que serão apagadas.` : "";
+  if (!confirm("Aplicar este questionário ao evento? As perguntas passam a valer no celular, no telão e no relatório." + aviso)) return;
+  const copia = {RASC: RASC.slice(), MSGS: MSGS.slice()}, id = EST_E.id;
+  try { localStorage.removeItem(chaveEst(id)); } catch (x) {}
+  const j = await acao({acao: "aplicar_questionario", e: id, interacoes: copia.RASC}, "Questionário aplicado ao evento.");
+  if (!j || !j.ok) { try { localStorage.setItem(chaveEst(id), JSON.stringify(copia)); } catch (x) {} }
+}
 </script>
 </body>
 </html>

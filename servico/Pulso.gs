@@ -48,6 +48,8 @@ function doPost(e) {
     if (a === 'resetar') return saida(acaoResetar(req));
     if (a === 'convidados') return saida(acaoConvidados(req));
     if (a === 'relatorio') return saida(acaoRelatorio(req));
+    if (a === 'assistente') return saida(acaoAssistente(req));
+    if (a === 'aplicar_questionario') return saida(acaoAplicarQuestionario(req));
     if (a === 'chave_ia') return saida(acaoChaveIA(req));
     return saida({ok: false, erro: 'acao'});
   } catch (x) {
@@ -1039,6 +1041,86 @@ function emailTexto(ev, tx, participante) {
   var e = tx.email || {};
   var abertura = participante ? 'Obrigado por participar da palestra ' + ev.nome + '. Segue o relatório com o retrato das respostas da plateia, sem identificação de ninguém.' : (e.abertura || '');
   return [abertura].concat((e.pontos || []).map(function (p) { return '• ' + p; })).concat([participante ? '' : (e.fechamento || ''), '', 'Um abraço,', 'Gino Terentim', '', AVISO_IA]).join('\n');
+}
+
+// ============================================================ montagem do questionário com IA
+// A conversa propõe e ajusta as interações; nada é gravado até o "aplicar".
+function normalizarRascunho(lista) {
+  return (Array.isArray(lista) ? lista : []).slice(0, 15).map(function (x) {
+    var t = TIPOS.indexOf(x.tipo) >= 0 ? x.tipo : 'multipla', op = Array.isArray(x.opcoes) ? x.opcoes : [];
+    op = op.map(function (o) { return limpar(String(o || '')).slice(0, 120); }).filter(Boolean);
+    if (t === 'escala5' || t === 'escala10') op = op.slice(0, 2); else if (t === 'nuvem' || t === 'aberta') op = []; else op = op.slice(0, 12);
+    return {id: x.id || '', tipo: t, titulo: limpar(String(x.titulo || '')).slice(0, 60), pergunta: limpar(String(x.pergunta || '')).slice(0, 300), opcoes: op};
+  }).filter(function (x) { return x.pergunta; });
+}
+
+function acaoAssistente(req) {
+  var chave = props().getProperty('ANTHROPIC');
+  if (!chave) return {ok: false, erro: 'sem_ia'};
+  var ev = acharEvento(req.e) || {};
+  var sistema = [
+    'Você ajuda Gino Terentim (Rethinking Learning), consultor e palestrante brasileiro, a montar o questionário que a plateia responde pelo celular no aplicativo Pulso durante uma palestra ou oficina.',
+    'Cada pergunta é exibida ao vivo num slide e alimenta o relatório enviado ao cliente ao fim da dinâmica.',
+    'Tipos disponíveis e o gráfico de cada um: multipla (uma opção; barras por opção), varias (várias opções; barras por opção), escala5 (de 1 a 5; colunas com a média; opcoes = os rótulos do menor e do maior valor), escala10 (de 0 a 10; colunas com a média; opcoes = os dois rótulos), nuvem (até três palavras; nuvem de palavras), aberta (texto livre; mural de respostas), ranking (ordenar opções; barras por pontos).',
+    'Escolha o tipo que gera a leitura mais útil para o objetivo e diga em uma frase por que, quando sugerir ou trocar. Perguntas curtas, claras e respondíveis em segundos no celular; nada de jargão; opções mutuamente exclusivas em múltipla escolha; de 2 a 6 opções em geral.',
+    'Para escalas, sempre preencha os dois rótulos coerentes com a pergunta (por exemplo, "Nada preparada" e "Totalmente preparada").',
+    'O título é curto (até 40 caracteres), aparece no telão e no relatório.',
+    'Registro executivo, elegante e preciso, em português do Brasil; nunca use travessão; nada de clichês de IA; não use as palavras cruzar, mindset, zona, dono, virar, travar, puxar, botar, chato, ensaio; nada de duplo sentido; nunca peça dado que identifique pessoas.',
+    'Você conversa como um colega: responde dúvidas, explica escolhas, sugere melhorias com franqueza e faz exatamente as alterações pedidas, preservando o que não foi mencionado.',
+    'Responda somente com JSON válido: {"resposta": "sua mensagem ao Gino, até 700 caracteres", "interacoes": [{"id": "mantenha o id quando a pergunta já existia, senão vazio", "tipo": "...", "titulo": "...", "pergunta": "...", "opcoes": ["..."]}]}. Em "interacoes" devolva sempre o questionário completo, na ordem.'
+  ].join(' ');
+  var contexto = {evento: ev.nome || '', cliente: ev.cliente || '', contexto: ev.contexto || '', questionario_atual: normalizarRascunho(req.rascunho)};
+  var msgs = [{role: 'user', content: 'Contexto do evento e questionário atual (JSON):\n' + JSON.stringify(contexto)}, {role: 'assistant', content: '{"resposta": "Contexto recebido.", "interacoes": ' + JSON.stringify(contexto.questionario_atual) + '}'}];
+  (Array.isArray(req.mensagens) ? req.mensagens : []).slice(-16).forEach(function (m) {
+    var papel = m.papel === 'ia' ? 'assistant' : 'user', t = String(m.texto || '').slice(0, 4000);
+    if (!t) return;
+    if (msgs.length && msgs[msgs.length - 1].role === papel) msgs[msgs.length - 1].content += '\n' + t; else msgs.push({role: papel, content: t});
+  });
+  if (msgs[msgs.length - 1].role !== 'user') return {ok: false, erro: 'mensagem'};
+  var ultimoErro = '';
+  [MODELO_IA, MODELO_IA_RESERVA].some(function (modelo) {
+    try {
+      var r = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+        method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: {'x-api-key': chave, 'anthropic-version': '2023-06-01'},
+        payload: JSON.stringify({model: modelo, max_tokens: 6000, system: sistema, messages: msgs})
+      });
+      if (r.getResponseCode() !== 200) { ultimoErro = modelo + ' ' + r.getResponseCode(); return false; }
+      var c = JSON.parse(r.getContentText()), txt = (c.content || []).map(function (x) { return x.text || ''; }).join('');
+      var j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+      req._saida = {ok: true, resposta: limpar(String(j.resposta || '')).slice(0, 1200), interacoes: normalizarRascunho(j.interacoes), modelo: modelo};
+      return true;
+    } catch (x) { ultimoErro = modelo + ' ' + x; return false; }
+  });
+  if (req._saida) return req._saida;
+  erroIA('assistente ' + ultimoErro);
+  return {ok: false, erro: 'ia', detalhe: ultimoErro};
+}
+
+// Grava o questionário aceito: reaproveita as interações existentes (os slides já ligados a elas continuam valendo),
+// cria as novas e exclui as que saíram, com as respectivas respostas.
+function acaoAplicarQuestionario(req) {
+  var ev = acharEvento(req.e); if (!ev) return {ok: false, erro: 'evento'};
+  var nova = normalizarRascunho(req.interacoes); if (!nova.length) return {ok: false, erro: 'vazio'};
+  var atuais = interacoesDe(ev.id), porId = {}; atuais.forEach(function (i) { porId[i.id] = i; });
+  var usados = {}, ids = [];
+  nova.forEach(function (x, k) {
+    var it = x.id && porId[x.id] && !usados[x.id] ? porId[x.id] : null, novo = !it;
+    if (novo) it = {id: aleatorio(6), evento: ev.id, criado: agora(), estilo: 'Claro'};
+    usados[it.id] = 1; ids.push(it.id);
+    if (!novo && it.tipo !== x.tipo) manterLinhas('Respostas', function (r) { return r.interacao !== it.id; });
+    it.tipo = x.tipo; it.titulo = seguro(x.titulo, 120); it.pergunta = seguro(x.pergunta, 300);
+    it.opcoes = JSON.stringify(x.opcoes.map(function (o) { return seguro(o, 120).replace(/^'/, ''); }));
+    it.ordem = k + 1; it.status = it.status && !novo ? it.status : 'Ativa';
+    if (novo) inserir('Interacoes', it); else atualizar('Interacoes', it);
+    CacheService.getScriptCache().remove('p_' + it.id);
+  });
+  var sair = atuais.filter(function (i) { return !usados[i.id]; }).map(function (i) { return i.id; });
+  if (sair.length) {
+    manterLinhas('Respostas', function (r) { return sair.indexOf(r.interacao) < 0; });
+    manterLinhas('Interacoes', function (i) { return sair.indexOf(i.id) < 0; });
+  }
+  return {ok: true, ids: ids, removidas: sair.length};
 }
 
 // Manutenção: limpa o alerta da IA depois de resolvida a causa (executar no editor).

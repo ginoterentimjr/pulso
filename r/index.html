@@ -194,7 +194,16 @@ function abrir() {
   montar(); window.scrollTo(0, 0);
 }
 function encerrada() { $("#nav").classList.add("oculto"); $("#area").innerHTML = '<div class="aviso"><h1>Esta interação foi encerrada.</h1><p>Obrigado pelo interesse.</p></div>'; }
-(async () => {
+// Modo protótipo: mostra a pergunta como o participante a vê no celular, sem gravar nada.
+if (parametro("demo") !== null) {
+  chamar = async () => ({ok: true});
+  addEventListener("message", ev => {
+    const m = ev.data || {}; if (m.tipo !== "pulso-demo") return;
+    try { localStorage.removeItem("pulso_r_prototipo"); } catch (x) {}
+    $("#nav").classList.remove("oculto"); FILA = [m.interacao]; POS = 0; abrir();
+  });
+  parent.postMessage({tipo: "pulso-demo-pronto"}, "*");
+} else (async () => {
   if (!ID && !EV) { $("#area").innerHTML = '<div class="aviso">Link incompleto. Confira o QR code.</div>'; return; }
   try {
     if (EV) {

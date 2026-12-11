@@ -1,5 +1,5 @@
 // Pulso · trabalho em segundo plano: guarda a casca do aplicativo; os dados vêm sempre da rede.
-const CACHE = "pulso-2026-12-10d";
+const CACHE = "pulso-2026-12-11a";
 const CASCA = ["./", "index.html", "manifest.webmanifest", "logo-gt-mark.png", "fonts/Poppins-Regular.ttf", "fonts/Poppins-Medium.ttf", "fonts/Poppins-Bold.ttf", "icones/pulso-192.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CASCA))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
