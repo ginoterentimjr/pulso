@@ -1040,3 +1040,6 @@ function emailTexto(ev, tx, participante) {
   var abertura = participante ? 'Obrigado por participar da palestra ' + ev.nome + '. Segue o relatório com o retrato das respostas da plateia, sem identificação de ninguém.' : (e.abertura || '');
   return [abertura].concat((e.pontos || []).map(function (p) { return '• ' + p; })).concat([participante ? '' : (e.fechamento || ''), '', 'Um abraço,', 'Gino Terentim', '', AVISO_IA]).join('\n');
 }
+
+// Manutenção: limpa o alerta da IA depois de resolvida a causa (executar no editor).
+function limparAlertaIA() { props().deleteProperty('ERRO_IA'); }
