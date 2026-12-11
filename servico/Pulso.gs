@@ -307,7 +307,7 @@ function acaoEstado() {
   var mapaIt = {}; its.forEach(function (i) { mapaIt[i.id] = i.evento; });
   rs.forEach(function (r) { var e = mapaIt[r.interacao]; if (e) { (pess[e] = pess[e] || {})[r.aparelho] = 1; } });
   return {
-    ok: true, versao: VERSAO, temChaveIA: !!props().getProperty('ANTHROPIC'), erroIA: props().getProperty('ERRO_IA') || '', dono: Session.getEffectiveUser().getEmail(),
+    ok: true, versao: VERSAO, temChaveIA: !!props().getProperty('ANTHROPIC'), erroIA: props().getProperty('ERRO_IA') || '', modeloIA: MODELO_IA, modeloReserva: MODELO_IA_RESERVA, ultimoModeloIA: props().getProperty('ULTIMO_MODELO_IA') || '', dono: Session.getEffectiveUser().getEmail(),
     planilha: planilha().getUrl(), pastaRelatorios: pasta().getUrl(),
     eventos: evs.map(function (e) {
       var lista = (porEvento[e.id] || []).sort(function (a, b) { return (Number(a.ordem) || 0) - (Number(b.ordem) || 0); });
@@ -513,6 +513,7 @@ function textoIA(ev, dados) {
       var corpo = JSON.parse(resp.getContentText()), txt = (corpo.content || []).map(function (c) { return c.text || ''; }).join('');
       if (corpo.stop_reason === 'max_tokens') { erroIA(modelo + ' resposta cortada pelo limite de tamanho'); continue; }
       var j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+      props().deleteProperty('ERRO_IA'); props().setProperty('ULTIMO_MODELO_IA', modelo);
       return completar(titulos(limpar(j), ev), textoPadrao(ev, dados));
     } catch (x) { erroIA(modelo + ' ' + x + (x && x.stack ? ' ' + String(x.stack).slice(0, 300) : '')); }
   }
