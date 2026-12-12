@@ -225,11 +225,11 @@ function acaoResponder(req) {
     if (n >= 5) return {ok: false, erro: 'limite'};
     c.put(k, String(n + 1), 21600);
   }
-  // appendRow concorrente perde linhas: a gravação passa por uma trava curta, só com a escrita dentro dela.
-  var a = aba('Respostas'), lin = linha('Respostas', {data: agora(), interacao: it.id, aparelho: ap, resposta: JSON.stringify(r)});
-  var trava = LockService.getScriptLock();
-  if (!trava.tryLock(28000)) return {ok: false, erro: 'ocupado'};
-  try { a.appendRow(lin); SpreadsheetApp.flush(); } finally { trava.releaseLock(); }
+  // Plateias grandes: a resposta entra numa fila em cache sob uma trava de milissegundos;
+  // a fila é descarregada na planilha em lote (a cada 40 respostas, ao abrir o painel ou o relatório).
+  var n = enfileirar(linha('Respostas', {data: agora(), interacao: it.id, aparelho: ap, resposta: JSON.stringify(r)}));
+  if (n < 0) return {ok: false, erro: 'ocupado'};
+  if (n >= 40) { try { descarregar(); } catch (x) { console.error(x); } }
   CacheService.getScriptCache().remove('p_' + it.id);
   return {ok: true};
 }
@@ -273,10 +273,34 @@ function agregar(it, linhas) {
 }
 function sum(a, b) { return a + b; }
 
+function enfileirar(lin) {
+  var trava = LockService.getScriptLock();
+  if (!trava.tryLock(15000)) return -1;
+  try {
+    var c = CacheService.getScriptCache(), fila = JSON.parse(c.get('fila_respostas') || '[]');
+    fila.push(lin); c.put('fila_respostas', JSON.stringify(fila), 21600);
+    return fila.length;
+  } finally { trava.releaseLock(); }
+}
+function descarregar() {
+  var trava = LockService.getScriptLock();
+  if (!trava.tryLock(20000)) return 0;
+  try {
+    var c = CacheService.getScriptCache(), fila = JSON.parse(c.get('fila_respostas') || '[]');
+    if (!fila.length) return 0;
+    var a = aba('Respostas');
+    a.getRange(a.getLastRow() + 1, 1, fila.length, CAB.Respostas.length).setValues(fila);
+    SpreadsheetApp.flush();
+    c.remove('fila_respostas');
+    return fila.length;
+  } finally { trava.releaseLock(); }
+}
+
 function acaoPainel(req) {
   var id = String(req.i || ''), c = CacheService.getScriptCache(), k = 'p_' + id, guardado = c.get(k);
   if (guardado) return JSON.parse(guardado);
-  var it = acharInteracao(id);
+  try { descarregar(); } catch (x) {}
+  var it = acharInteracaoRapida(id);
   if (!it) return {ok: false, erro: 'nao_encontrada'};
   var d = agregar(it, ler('Respostas').filter(function (x) { return x.interacao === id; }));
   try { c.put(k, JSON.stringify(d), 3); } catch (x) {}
@@ -285,6 +309,7 @@ function acaoPainel(req) {
 
 // O suplemento do PowerPoint chama o gatilho quando o slide de envio aparece.
 function acaoGatilho(req) {
+  try { descarregar(); } catch (x) {}
   var ev = acharEvento(String(req.e || ''));
   if (!ev || !ev.chave || req.chave !== ev.chave) return {ok: false, erro: 'acesso'};
   if (ev.enviado_em) return {ok: true, situacao: 'ja_enviado', em: ev.enviado_em};
@@ -315,6 +340,7 @@ function processarFila() {
 
 // ============================================================ administração
 function acaoEstado() {
+  try { descarregar(); } catch (x) {}
   var evs = ler('Eventos'), its = ler('Interacoes'), rs = ler('Respostas'), envios = ler('Envios');
   var cont = {}, pess = {};
   rs.forEach(function (r) { cont[r.interacao] = (cont[r.interacao] || 0) + 1; });
@@ -379,6 +405,7 @@ function acaoOrdenar(req) {
 }
 
 function acaoExcluir(req) {
+  try { descarregar(); } catch (x) {}
   if (req.tipo === 'interacao') {
     manterLinhas('Respostas', function (r) { return r.interacao !== req.id; });
     manterLinhas('Interacoes', function (i) { return i.id !== req.id; });
@@ -411,6 +438,7 @@ function acaoDuplicar(req) {
 }
 
 function acaoResetar(req) {
+  try { descarregar(); } catch (x) {}
   var ids = req.tipo === 'interacao' ? [req.id] : interacoesDe(req.id).map(function (i) { return i.id; });
   var n = manterLinhas('Respostas', function (r) { return ids.indexOf(r.interacao) < 0; });
   ids.forEach(function (id) { CacheService.getScriptCache().remove('p_' + id); });
@@ -443,6 +471,7 @@ function acaoConvidados(req) {
 }
 
 function acaoRelatorio(req) {
+  try { descarregar(); } catch (x) {}
   var ev = acharEvento(String(req.e || ''));
   if (!ev) return {ok: false, erro: 'nao_encontrado'};
   var r = gerarEEnviar(ev, {enviar: !!req.enviar, revisado: !!req.revisado});
@@ -983,6 +1012,7 @@ function exportarPDF(apresId, nome) {
 
 // ============================================================ geração e envio
 function gerarEEnviar(ev, opc) {
+  try { descarregar(); } catch (x) {}
   opc = opc || {};
   var dados = dadosRelatorio(ev), apres, tx = null;
   if (!dados.interacoes.length) return {ok: false, erro: 'sem_respostas'};
