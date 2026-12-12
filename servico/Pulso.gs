@@ -225,7 +225,11 @@ function acaoResponder(req) {
     if (n >= 5) return {ok: false, erro: 'limite'};
     c.put(k, String(n + 1), 21600);
   }
-  inserir('Respostas', {data: agora(), interacao: it.id, aparelho: ap, resposta: JSON.stringify(r)});
+  // appendRow concorrente perde linhas: a gravação passa por uma trava curta, só com a escrita dentro dela.
+  var a = aba('Respostas'), lin = linha('Respostas', {data: agora(), interacao: it.id, aparelho: ap, resposta: JSON.stringify(r)});
+  var trava = LockService.getScriptLock();
+  if (!trava.tryLock(28000)) return {ok: false, erro: 'ocupado'};
+  try { a.appendRow(lin); SpreadsheetApp.flush(); } finally { trava.releaseLock(); }
   CacheService.getScriptCache().remove('p_' + it.id);
   return {ok: true};
 }
