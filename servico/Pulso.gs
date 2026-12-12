@@ -6,7 +6,7 @@
  * Implantação: Implantar > Nova implantação > App da Web; executar como: eu; acesso: qualquer pessoa.
  * Primeira vez: executar a função configurar() no editor e autorizar; o token de administração aparece no registro.
  */
-var VERSAO = '2026-12-10';
+var VERSAO = '2026-12-12';
 var BASE = 'https://ginoterentimjr.github.io/pulso/';
 var IMG = BASE + 'img/relatorio/';
 var MODELO_IA = 'claude-opus-5-5';
@@ -126,18 +126,28 @@ function ler(nome) {
 }
 
 function linha(nome, o) { return CAB[nome].map(function (c) { return o[c] == null ? '' : o[c]; }); }
-function inserir(nome, o) { aba(nome).appendRow(linha(nome, o)); }
-function atualizar(nome, o) { aba(nome).getRange(o._linha, 1, 1, CAB[nome].length).setValues([linha(nome, o)]); }
+function limparCache(nome) { if (nome !== 'Respostas') { try { CacheService.getScriptCache().remove('tab_' + nome); } catch (x) {} } }
+function inserir(nome, o) { aba(nome).appendRow(linha(nome, o)); limparCache(nome); }
+function atualizar(nome, o) { aba(nome).getRange(o._linha, 1, 1, CAB[nome].length).setValues([linha(nome, o)]); limparCache(nome); }
 
 function manterLinhas(nome, manter) {
   var a = aba(nome), todos = ler(nome), fica = todos.filter(manter);
   if (fica.length === todos.length) return 0;
   if (todos.length) a.getRange(2, 1, todos.length, CAB[nome].length).clearContent();
   if (fica.length) a.getRange(2, 1, fica.length, CAB[nome].length).setValues(fica.map(function (o) { return linha(nome, o); }));
+  limparCache(nome);
   return todos.length - fica.length;
 }
 
 function acharEvento(id) { return ler('Eventos').filter(function (e) { return e.id === id; })[0] || null; }
+function lerRapido(nome) {
+  var c = CacheService.getScriptCache(), k = 'tab_' + nome, g = c.get(k);
+  if (g) { try { return JSON.parse(g); } catch (x) {} }
+  var v = ler(nome); try { c.put(k, JSON.stringify(v), 10); } catch (x) {}
+  return v;
+}
+function acharInteracaoRapida(id) { return lerRapido('Interacoes').filter(function (i) { return i.id === id; })[0] || null; }
+function acharEventoRapido(id) { return lerRapido('Eventos').filter(function (e) { return e.id === id; })[0] || null; }
 function acharInteracao(id) { return ler('Interacoes').filter(function (i) { return i.id === id; })[0] || null; }
 function interacoesDe(eid) {
   return ler('Interacoes').filter(function (i) { return i.evento === eid; })
@@ -153,15 +163,16 @@ function publica(it, ev) {
 
 // ============================================================ ações públicas
 function acaoConfig(req) {
-  var it = acharInteracao(String(req.i || ''));
+  var it = acharInteracaoRapida(String(req.i || ''));
   if (!it) return {ok: false, erro: 'nao_encontrada'};
-  return {ok: true, interacao: publica(it, acharEvento(it.evento))};
+  return {ok: true, interacao: publica(it, acharEventoRapido(it.evento))};
 }
 
 function acaoSequencia(req) {
-  var ev = acharEvento(String(req.e || ''));
+  var ev = acharEventoRapido(String(req.e || ''));
   if (!ev) return {ok: false, erro: 'nao_encontrado'};
-  var its = interacoesDe(ev.id).filter(function (i) { return i.status === 'Ativa'; }).map(function (i) { return publica(i, ev); });
+  var its = lerRapido('Interacoes').filter(function (i) { return i.evento === ev.id; })
+    .sort(function (a, b) { return (Number(a.ordem) || 0) - (Number(b.ordem) || 0); }).filter(function (i) { return i.status === 'Ativa'; }).map(function (i) { return publica(i, ev); });
   return {ok: true, evento: {id: ev.id, nome: ev.nome, cliente: ev.cliente, pedeEmail: ev.enviar_participantes === 'sim'}, interacoes: its};
 }
 
@@ -201,25 +212,20 @@ function validar(it, r) {
 }
 
 function acaoResponder(req) {
-  var it = acharInteracao(String(req.i || ''));
+  var it = acharInteracaoRapida(String(req.i || ''));
   if (!it) return {ok: false, erro: 'nao_encontrada'};
   if (it.status !== 'Ativa') return {ok: false, erro: 'encerrada'};
   var ap = seguro(req.aparelho, 80);
   var r = validar(it, req.resposta);
   if (!ap || r === null) return {ok: false, erro: 'dados'};
-  var multiplas = it.tipo === 'nuvem' || it.tipo === 'aberta';
-  var trava = LockService.getScriptLock(); trava.waitLock(20000);
-  try {
-    var a = aba('Respostas'), nova = {data: agora(), interacao: it.id, aparelho: ap, resposta: JSON.stringify(r)};
-    if (multiplas) {
-      var minhas = ler('Respostas').filter(function (x) { return x.interacao === it.id && x.aparelho === ap; });
-      if (minhas.length >= 5) return {ok: false, erro: 'limite'};
-      inserir('Respostas', nova);
-    } else {
-      var ja = ler('Respostas').filter(function (x) { return x.interacao === it.id && x.aparelho === ap; })[0];
-      if (ja) { nova._linha = ja._linha; atualizar('Respostas', nova); } else inserir('Respostas', nova);
-    }
-  } finally { trava.releaseLock(); }
+  // Carga alta: cada resposta é só acrescentada (appendRow é atômico), sem reler a planilha nem esperar trava.
+  // Nas perguntas de resposta única, a agregação considera a última resposta de cada aparelho.
+  if (it.tipo === 'nuvem' || it.tipo === 'aberta') {
+    var c = CacheService.getScriptCache(), k = 'n_' + it.id + '_' + ap, n = Number(c.get(k) || 0);
+    if (n >= 5) return {ok: false, erro: 'limite'};
+    c.put(k, String(n + 1), 21600);
+  }
+  inserir('Respostas', {data: agora(), interacao: it.id, aparelho: ap, resposta: JSON.stringify(r)});
   CacheService.getScriptCache().remove('p_' + it.id);
   return {ok: true};
 }
@@ -227,6 +233,10 @@ function acaoResponder(req) {
 function agregar(it, linhas) {
   var op = opcoesDe(it), t = it.tipo, d = {ok: true, tipo: t, total: 0};
   var rs = linhas.map(function (x) { try { return {ap: x.aparelho, r: JSON.parse(x.resposta)}; } catch (e) { return null; } }).filter(Boolean);
+  if (t !== 'nuvem' && t !== 'aberta') {
+    var ultima = {}; rs.forEach(function (x) { ultima[x.ap] = x; });
+    rs = Object.keys(ultima).map(function (k) { return ultima[k]; });
+  }
   var pessoas = {}; rs.forEach(function (x) { pessoas[x.ap] = 1; });
   d.pessoas = Object.keys(pessoas).length;
   if (t === 'multipla' || t === 'varias') {

@@ -178,9 +178,9 @@ $("#enviar").onclick = async () => {
   if (!pronto()) return;
   const b = $("#enviar"); b.disabled = true; b.textContent = "Enviando…"; $("#erro").classList.add("oculto");
   let r = resp; if (CFG.tipo === "nuvem") r = resp.map(p => p.trim()).filter(Boolean);
-  for (let t = 0; t < 3; t++) {
-    try { const j = await chamar({acao: "responder", i: ID, aparelho: aparelho(), resposta: r}); if (j.ok) { try { localStorage.setItem(chave(), "1"); } catch (e) {} agradecer(); return; } if (j.erro === "encerrada") { encerrada(); return; } } catch (e) {}
-    await new Promise(res => setTimeout(res, 1200 * (t + 1)));
+  for (let t = 0; t < 6; t++) {
+    try { const j = await chamar({acao: "responder", i: ID, aparelho: aparelho(), resposta: r}, 25000); if (j.ok) { try { localStorage.setItem(chave(), "1"); } catch (e) {} agradecer(); return; } if (j.erro === "encerrada") { encerrada(); return; } if (j.erro === "limite" || j.erro === "dados") break; } catch (e) {}
+    await new Promise(res => setTimeout(res, 1000 * Math.pow(1.7, t) + Math.random() * 1500));
   }
   const e = $("#erro"); e.textContent = "A conexão falhou. Toque em Enviar de novo; sua resposta continua aqui."; e.classList.remove("oculto");
   b.textContent = "Enviar"; botao();
