@@ -1,0 +1,48 @@
+@font-face{font-family:Poppins;src:url(../fonts/Poppins-Regular.ttf);font-weight:400}
+@font-face{font-family:Poppins;src:url(../fonts/Poppins-Medium.ttf);font-weight:500}
+@font-face{font-family:Poppins;src:url(../fonts/Poppins-Bold.ttf);font-weight:700}
+:root{--tinta:#1B1512;--tinta2:#2A211C;--creme:#F6F2EC;--creme2:#FBEEE5;--laranja:#E5662C;--terra:#B04A1C;--ouro:#C9A24D;--cinza:#8D8377;--verde:#3E8E5A;--vermelho:#C0453B;
+--A:#E5662C;--B:#C9A24D;--C:#4F7C8A;--D:#8A5A83}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:Poppins,system-ui,sans-serif;background:var(--tinta);color:var(--creme);-webkit-font-smoothing:antialiased}
+.fundo{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:radial-gradient(1200px 700px at 85% -10%,rgba(229,102,44,.20),transparent 60%),radial-gradient(900px 600px at -10% 110%,rgba(201,162,77,.14),transparent 60%),var(--tinta)}
+.fundo svg{position:absolute;inset:0;width:100%;height:100%;opacity:.16}
+main{position:relative;z-index:1}
+.marca{display:flex;align-items:center;gap:12px}
+.marca img{width:38px;height:38px}
+.marca b{display:block;font-size:13px;letter-spacing:.18em;color:var(--creme)}
+.marca span{display:block;font-size:10px;letter-spacing:.28em;color:var(--ouro)}
+h1,h2,h3{margin:0;line-height:1.15}
+em{font-style:normal;color:var(--laranja)}
+.sobre{font-size:12px;letter-spacing:.22em;color:var(--ouro);text-transform:uppercase;font-weight:500}
+.btn{appearance:none;border:0;border-radius:999px;padding:14px 26px;font:600 16px Poppins;cursor:pointer;background:var(--laranja);color:#fff;transition:transform .15s,box-shadow .15s,opacity .2s;box-shadow:0 8px 24px rgba(229,102,44,.35)}
+.btn:hover{transform:translateY(-1px)}
+.btn:disabled{opacity:.35;cursor:default;transform:none;box-shadow:none}
+.btn.sec{background:transparent;color:var(--creme);border:1.5px solid rgba(246,242,236,.35);box-shadow:none}
+.btn.ouro{background:var(--ouro);color:var(--tinta);box-shadow:0 8px 24px rgba(201,162,77,.3)}
+.btn.peq{padding:9px 16px;font-size:13px}
+.cartao{background:rgba(246,242,236,.06);border:1px solid rgba(246,242,236,.12);border-radius:22px;padding:22px;backdrop-filter:blur(6px)}
+.claro{background:var(--creme);color:var(--tinta2)}
+input,textarea,select{font:400 16px Poppins;color:var(--tinta2);background:#fff;border:1.5px solid #E2D9CD;border-radius:12px;padding:12px 14px;width:100%}
+input:focus,textarea:focus{outline:2px solid var(--laranja);border-color:transparent}
+.letra{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:14px;font-weight:700;font-size:20px;color:#fff;flex:none}
+.lA{background:var(--A)}.lB{background:var(--B);color:var(--tinta)}.lC{background:var(--C)}.lD{background:var(--D)}.lE{background:#5E7F3B}.lF{background:#7A6E62}
+.anel{position:relative;width:var(--s,140px);height:var(--s,140px)}
+.anel svg{transform:rotate(-90deg);width:100%;height:100%}
+.anel .num{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;font-size:calc(var(--s,140px)*.34);font-variant-numeric:tabular-nums}
+.anel .num small{display:block;font-size:.28em;font-weight:500;color:var(--cinza);margin-top:-.5em;letter-spacing:.15em}
+.anel circle{fill:none;stroke-width:9;stroke-linecap:round}
+.anel .t{stroke:rgba(246,242,236,.12)}
+.anel .v{stroke:var(--laranja);transition:stroke-dashoffset .25s linear,stroke .3s}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:rgba(201,162,77,.16);color:var(--ouro);font-size:13px;font-weight:500;letter-spacing:.04em}
+.oculto{display:none!important}
+.aviso{font-size:13px;color:var(--cinza)}
+@keyframes entra{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.entra{animation:entra .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes pulsa{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+#fx{position:fixed;inset:0;z-index:50;pointer-events:none}
+.celebra{position:fixed;inset:0;z-index:51;display:grid;place-items:center;pointer-events:none}
+.celebra div{font-weight:700;font-size:clamp(34px,6vw,84px);color:#fff;text-shadow:0 6px 40px rgba(0,0,0,.45);text-align:center;animation:celeb 2.8s cubic-bezier(.2,.8,.2,1) both;padding:0 20px}
+.celebra div small{display:block;font-size:.34em;font-weight:500;color:var(--creme2);letter-spacing:.06em;margin-top:8px}
+@keyframes celeb{0%{opacity:0;transform:scale(.6)}15%{opacity:1;transform:scale(1.06)}25%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(1.02)}}
