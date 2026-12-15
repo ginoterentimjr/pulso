@@ -266,10 +266,10 @@ function telaResposta(v, celebrar) {
     <div class="alts">${P.opcoes.map((o, k) => `<div class="alt ${k === v.correta ? 'certa' : 'apaga'}"><i class="barra-v" data-w="${v.respondentes ? v.dist[k] / v.respondentes * 100 : 0}"></i><span class="letra l${LETRAS[k]}">${k === v.correta ? '✓' : LETRAS[k]}</span><span>${esc(o)}</span><span class="n">${v.dist[k]} · ${v.respondentes ? Math.round(v.dist[k] / v.respondentes * 100) : 0}%</span></div>`).join('')}</div>
     <div class="just"><b>JUSTIFICATIVA</b>${esc(v.justificativa)}</div></div>
     <div class="lado" style="justify-content:center"><div class="cont"><div class="pct" style="color:${v.pct > 50 ? '#9FE0B3' : '#F2A79F'}">${v.pct}%</div><div class="rot" style="margin-top:8px">ACERTARAM</div><div class="aviso" style="margin-top:8px">${v.acertos} de ${v.respondentes} respostas</div></div></div></div>
-  <div class="controles"><button class="btn sec" id="festa">${v.comemorar ? 'Comemorar de novo' : 'Comemorar'}</button><button class="btn" id="prox">${ult ? 'Encerrar e ver o relatório' : 'Próxima questão →'}</button></div></div>`;
+  <div class="controles">${v.comemorar ? '<button class="btn sec" id="festa">Comemorar de novo</button>' : ''}<button class="btn" id="prox">${ult ? 'Encerrar e ver o relatório' : 'Próxima questão →'}</button></div></div>`;
   requestAnimationFrame(() => setTimeout(() => document.querySelectorAll('.barra-v').forEach(b => b.style.width = b.dataset.w + '%'), 60));
   if (celebrar && v.comemorar) setTimeout(() => comemorar(v.efeito, v.pct), 500);
-  $('#festa').onclick = () => comemorar(-1, v.pct);
+  if ($('#festa')) $('#festa').onclick = () => comemorar(-1, v.pct);
   $('#prox').onclick = () => ult ? encerrar() : abrirPergunta(i + 1);
 }
 document.addEventListener('keydown', e => {
