@@ -105,7 +105,7 @@ main{min-height:100vh;padding:26px 44px 40px;max-width:1500px;margin:0 auto}
 .qr-rot{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:600;letter-spacing:.22em;color:var(--terra);margin-bottom:18px}.qr-rot svg{width:20px;height:20px}
 .qr-img svg{width:100%;height:auto;display:block}
 .qr-ou{font-size:13px;color:#8D8377;margin:18px 0 4px;letter-spacing:.06em}
-.qr-link{font-size:clamp(16px,1.45vw,22px);font-weight:700;color:var(--tinta2);word-break:break-all}
+.qr-link span{display:block;font-size:clamp(15px,1.2vw,19px);font-weight:500;color:#6E645A}.qr-link b{display:block;font-size:clamp(26px,2.4vw,38px);font-weight:700;color:var(--laranja);line-height:1.15}
 </style>
 </head>
 <body>
@@ -267,7 +267,7 @@ function lobby() {
         <div class="qr-rot">${ico('cam', '#B04A1C')} APONTE A CÂMERA</div>
         <div class="qr-img">${svgQR}</div>
         <div class="qr-ou">ou acesse</div>
-        <div class="qr-link">${esc(curto)}</div>
+        <div class="qr-link"><span>${esc(curto.replace(/[^/]*$/, ""))}</span><b>${esc(curto.split("/").pop() || curto)}</b></div>
       </div>
     </div>
   </div></div>`;
