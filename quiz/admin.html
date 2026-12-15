@@ -80,6 +80,32 @@ main{min-height:100vh;padding:26px 44px 40px;max-width:1500px;margin:0 auto}
 .hist div span{position:absolute;bottom:-22px;left:0;right:0;text-align:center;font-size:11px;color:#7A6E62}
 .hist div em{position:absolute;top:-20px;left:0;right:0;text-align:center;font-size:11px;color:#2A211C;font-style:normal}
 @media print{body{background:#fff}.fundo,.barra,.naoimprime{display:none!important}main{padding:0}.rel{border-radius:0}}
+
+.lob{position:relative}
+.lob::before{content:"";position:fixed;right:-8vw;top:8vh;width:62vw;height:84vh;background:radial-gradient(closest-side,rgba(229,102,44,.32),rgba(201,162,77,.10) 55%,transparent 75%);pointer-events:none;z-index:-1}
+.lob-grade{display:grid;grid-template-columns:1.15fr .85fr;gap:5vw;align-items:center;flex:1;padding:2vh 0}
+.lob-tit{font-size:clamp(34px,3.4vw,56px);font-weight:700;line-height:1.12;margin:14px 0 12px;letter-spacing:-.01em}
+.lob-sub{font-size:clamp(16px,1.25vw,20px);color:#D9CFC3;margin:0 0 30px;line-height:1.5}
+.passos{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:30px}
+.passo{position:relative;background:rgba(246,242,236,.05);border:1px solid rgba(246,242,236,.11);border-radius:20px;padding:18px 18px 20px;display:flex;flex-direction:column;gap:12px;font-size:15px;line-height:1.45;color:#EDE4D8}
+.passo b{position:absolute;right:16px;top:12px;font-size:34px;color:rgba(246,242,236,.10);font-weight:700}
+.disco{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--laranja);color:#fff;flex:none}
+.disco svg{width:22px;height:22px}.disco.ouro{background:var(--ouro);color:var(--tinta)}.disco.azul{background:#4F7C8A}
+.disco.grande-d{width:64px;height:64px;background:linear-gradient(135deg,var(--laranja),var(--terra))}.disco.grande-d svg{width:30px;height:30px}
+.lob-base{display:flex;flex-direction:column;gap:20px}
+.contador{display:flex;align-items:center;gap:18px;background:rgba(27,21,18,.55);border:1px solid rgba(201,162,77,.28);border-radius:22px;padding:16px 22px}
+.contador .num{font-size:52px;font-weight:700;line-height:1;color:var(--creme);font-variant-numeric:tabular-nums}
+.contador .rot{font-size:12px;letter-spacing:.2em;color:var(--ouro);text-transform:uppercase;margin-top:4px}
+.pontos{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto;max-width:42%;align-items:center}
+.pontos i{width:14px;height:14px;border-radius:50%;animation:surge .5s both}.pontos em{font-size:13px;color:var(--ouro);margin-left:4px}
+@keyframes surge{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+.acoes{display:flex;align-items:center;gap:14px}.acoes #comecar{font-size:19px;padding:16px 32px}
+.lob-dir{display:grid;place-items:center}
+.qr-moldura{background:var(--creme);border-radius:32px;padding:28px 30px 26px;text-align:center;box-shadow:0 0 0 2px rgba(201,162,77,.9),0 0 0 12px rgba(201,162,77,.12),0 40px 90px rgba(0,0,0,.55);width:min(31vw,440px)}
+.qr-rot{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:600;letter-spacing:.22em;color:var(--terra);margin-bottom:18px}.qr-rot svg{width:20px;height:20px}
+.qr-img svg{width:100%;height:auto;display:block}
+.qr-ou{font-size:13px;color:#8D8377;margin:18px 0 4px;letter-spacing:.06em}
+.qr-link{font-size:clamp(16px,1.45vw,22px);font-weight:700;color:var(--tinta2);word-break:break-all}
 </style>
 </head>
 <body>
@@ -207,22 +233,49 @@ async function contarOpcoes(i) {
 function cab(dir = '') {
   return `<div class="cab"><div class="marca"><img src="../logo-gt-mark.png" alt=""><div><b>GINO TERENTIM</b><span>${esc(V.q.titulo).toUpperCase()}</span></div></div>${dir}</div>`;
 }
+const IC = {
+  cam: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+  pessoa: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+  tempo: '<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+  grupo: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'
+};
+const ico = (k, c = 'currentColor') => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
 function lobby() {
   pararPoll();
   const qr = qrcode(0, 'M'); qr.addData(linkSess()); qr.make();
-  APP.innerHTML = `<div class="palco entra">${cab(`<button class="btn sec peq" id="sairq">Sair do modo ao vivo</button>`)}
-  <div class="lobby"><div><div class="sobre">${esc(V.sess.turma || V.q.subtitulo || 'Quiz ao vivo')}</div>
-    <div class="h1" style="font-size:clamp(40px,4.4vw,70px);margin:12px 0 18px">${esc(V.q.titulo).replace(/·(.*)$/, '·<em>$1</em>')}</div>
-    <p class="aviso" style="font-size:20px;line-height:1.55;color:#D9CFC3;max-width:640px">Aponte a câmera do celular para o QR code ou abra o endereço abaixo. ${V.q.questoes.length} questões, com tempo para cada uma. As respostas são anônimas.</p>
-    <div class="link" style="margin:18px 0 30px">${esc(linkSess().replace(/^https:\/\//, ''))}</div>
-    <div class="linha" style="gap:30px;align-items:flex-end"><div><div class="grande" id="nlog">0</div><div class="sobre" style="margin-top:8px">pessoas na sala</div></div>
-    <button class="btn" id="comecar" style="font-size:20px;padding:18px 34px">Começar o quiz →</button></div>
-    <div class="linha" style="margin-top:20px"><button class="btn sec peq" id="copiar">Copiar o link</button><span class="aviso">Atalho: barra de espaço avança.</span></div></div>
-    <div class="qr">${qr.createImgTag(8, 0)}</div></div></div>`;
+  const svgQR = qr.createSvgTag({ cellSize: 10, margin: 0, scalable: true }).replace(/fill="black"/g, 'fill="#1B1512"');
+  const tempo = V.q.tempo || 45, n = V.q.questoes.length, curto = linkSess().replace(/^https?:\/\//, '');
+  const tit = esc(V.q.titulo).split('·');
+  APP.innerHTML = `<div class="palco lob entra">${cab(`<button class="btn sec peq" id="sairq">Sair do modo ao vivo</button>`)}
+  <div class="lob-grade">
+    <div class="lob-esq">
+      <div class="sobre">Quiz ao vivo · ${esc(V.sess.turma || '')}</div>
+      <h1 class="lob-tit">${tit.length > 1 ? `${tit[0].trim()} · <em>${tit.slice(1).join('·').trim()}</em>` : tit[0]}</h1>
+      <p class="lob-sub">${n} questões no estilo das provas PSM e PSPO · ${tempo} segundos para cada uma · respostas anônimas</p>
+      <div class="passos">
+        <div class="passo"><span class="disco">${ico('cam')}</span><b>1</b><span>Aponte a câmera do celular para o QR code</span></div>
+        <div class="passo"><span class="disco ouro">${ico('pessoa')}</span><b>2</b><span>Escreva o seu nome, se quiser, e toque em Entrar</span></div>
+        <div class="passo"><span class="disco azul">${ico('tempo')}</span><b>3</b><span>Responda no tempo e acompanhe a correção</span></div>
+      </div>
+      <div class="lob-base">
+        <div class="contador"><span class="disco grande-d">${ico('grupo')}</span><div><div class="num" id="nlog">0</div><div class="rot">pessoas na sala</div></div><div class="pontos" id="pontos"></div></div>
+        <div class="acoes"><button class="btn" id="comecar">Começar o quiz →</button><button class="btn sec peq" id="copiar">Copiar o link</button><span class="aviso">Barra de espaço avança</span></div>
+      </div>
+    </div>
+    <div class="lob-dir">
+      <div class="qr-moldura">
+        <div class="qr-rot">${ico('cam', '#B04A1C')} APONTE A CÂMERA</div>
+        <div class="qr-img">${svgQR}</div>
+        <div class="qr-ou">ou acesse</div>
+        <div class="qr-link">${esc(curto)}</div>
+      </div>
+    </div>
+  </div></div>`;
   $('#comecar').onclick = () => abrirPergunta(0);
   $('#copiar').onclick = () => navigator.clipboard.writeText(linkSess());
   $('#sairq').onclick = () => { pararPoll(); home(); };
-  const p = async () => { V.logados = await contar(); const e = $('#nlog'); if (e) e.textContent = V.logados; };
+  const p = async () => { V.logados = await contar(); const e = $('#nlog'); if (!e) return; e.textContent = V.logados;
+    const pts = $('#pontos'), m = Math.min(V.logados, 30); pts.innerHTML = [...Array(m)].map((_, k) => `<i style="animation-delay:${(k % 10) * 40}ms;background:${['#E5662C','#C9A24D','#4F7C8A','#8A5A83','#F6F2EC'][k % 5]}"></i>`).join('') + (V.logados > 30 ? `<em>+${V.logados - 30}</em>` : ''); };
   p(); pollT = setInterval(p, 2500);
 }
 async function abrirPergunta(i) {
