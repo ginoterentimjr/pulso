@@ -295,14 +295,16 @@ function telaPergunta() {
     <div class="lado"><div class="anel" id="anel" style="--s:210px"></div>
       <div class="cont"><div class="grande" id="nresp">0</div><div class="rot">RESPONDERAM</div><div class="aviso" id="nde" style="margin-top:6px">de 0 na sala</div></div>
       <div class="prog"><i id="pbar"></i></div></div></div>
-  <div class="controles"><span class="aviso" id="estado">Tempo correndo</span><button class="btn sec" id="encerrar">Encerrar o tempo</button><button class="btn" id="ver">Ver resposta</button></div></div>`;
-  $('#ver').onclick = () => revelar();
+  <div class="controles"><button class="btn sec peq" id="fimq" style="margin-right:auto">Encerrar o quiz agora</button><span class="aviso" id="estado">Tempo correndo</span><button class="btn sec" id="encerrar">Encerrar o tempo</button><button class="btn" id="ver">Ver resposta</button></div></div>`;
+  $('#ver').onclick = () => revelar(); ligaFim();
   $('#encerrar').onclick = async () => { await updateDoc(doc(db, 'sessoes', V.s.sid), { encerrada: true }); V.sess.encerrada = true; };
   const tick = () => { const tot = P.tempo * 1000, ms = V.sess.encerrada ? 0 : Math.max(0, V.sess.inicio + tot - Date.now()); anel($('#anel'), ms / tot, ms / 1000); if (ms <= 0) { $('#estado').textContent = 'Tempo encerrado: clique em Ver resposta'; $('#encerrar').disabled = true; $('#ver').style.animation = 'pulsa 1.4s infinite'; } };
   tick(); tickT = setInterval(tick, 250);
   const poll = async () => { const [n, ops] = await Promise.all([contar(), contarOpcoes(i)]); V.logados = n; const r = ops.reduce((a, b) => a + (b || 0), 0); V.ops = ops; if ($('#nresp')) { $('#nresp').textContent = r; $('#nde').textContent = `de ${n} na sala`; $('#pbar').style.width = (n ? Math.min(100, r / n * 100) : 0) + '%'; } };
   poll(); pollT = setInterval(poll, 2500);
 }
+
+function ligaFim() { const b = $('#fimq'); if (b) b.onclick = () => { const k = V.sess.status === 'resposta' ? V.sess.idx + 1 : V.sess.idx; if (confirm(`Encerrar o quiz agora? O relatório considera as ${k} questões já corrigidas.`)) encerrar(); }; }
 async function revelar() {
   pararPoll();
   const i = V.sess.idx, p = V.q.questoes[i];
@@ -322,11 +324,11 @@ function telaResposta(v, celebrar) {
     <div class="alts">${P.opcoes.map((o, k) => `<div class="alt ${k === v.correta ? 'certa' : 'apaga'}"><i class="barra-v" data-w="${v.respondentes ? v.dist[k] / v.respondentes * 100 : 0}"></i><span class="letra l${LETRAS[k]}">${k === v.correta ? '✓' : LETRAS[k]}</span><span>${esc(o)}</span><span class="n">${v.dist[k]} · ${v.respondentes ? Math.round(v.dist[k] / v.respondentes * 100) : 0}%</span></div>`).join('')}</div>
     <div class="just"><b>JUSTIFICATIVA</b>${esc(v.justificativa)}</div></div>
     <div class="lado" style="justify-content:center"><div class="cont"><div class="pct" style="color:${v.pct > 50 ? '#9FE0B3' : '#F2A79F'}">${v.pct}%</div><div class="rot" style="margin-top:8px">ACERTARAM</div><div class="aviso" style="margin-top:8px">${v.acertos} de ${v.respondentes} respostas</div></div></div></div>
-  <div class="controles">${v.comemorar ? '<button class="btn sec" id="festa">Comemorar de novo</button>' : ''}<button class="btn" id="prox">${ult ? 'Encerrar e ver o relatório' : 'Próxima questão →'}</button></div></div>`;
+  <div class="controles">${ult ? '' : '<button class="btn sec peq" id="fimq" style="margin-right:auto">Encerrar o quiz agora</button>'}${v.comemorar ? '<button class="btn sec" id="festa">Comemorar de novo</button>' : ''}<button class="btn" id="prox">${ult ? 'Encerrar e ver o relatório' : 'Próxima questão →'}</button></div></div>`;
   requestAnimationFrame(() => setTimeout(() => document.querySelectorAll('.barra-v').forEach(b => b.style.width = b.dataset.w + '%'), 60));
   if (celebrar && v.comemorar) setTimeout(() => comemorar(v.efeito, v.pct), 500);
   if ($('#festa')) $('#festa').onclick = () => comemorar(-1, v.pct);
-  $('#prox').onclick = () => ult ? encerrar() : abrirPergunta(i + 1);
+  $('#prox').onclick = () => ult ? encerrar() : abrirPergunta(i + 1); ligaFim();
 }
 document.addEventListener('keydown', e => {
   if (e.target.matches('input,textarea')) return;
@@ -334,14 +336,15 @@ document.addEventListener('keydown', e => {
 });
 async function encerrar() {
   pararPoll(); APP.innerHTML = '<div class="vazio">Apurando o relatório…</div>';
-  await updateDoc(doc(db, 'sessoes', V.s.sid), { status: 'fim', aberto: false });
+  await updateDoc(doc(db, 'sessoes', V.s.sid), { status: 'fim', aberto: false, encerrada: true });
   const ps = (await getDocs(collection(db, 'sessoes', V.s.sid, 'p'))).docs.map(d => d.data());
-  const Q = V.q.questoes, n = Q.length, porQ = Q.map((p, i) => { const ops = p.opcoes.map((_, k) => ps.filter(x => x['a' + i] === LETRAS[k]).length), resp = ops.reduce((a, b) => a + b, 0); return { tema: p.tema, texto: p.texto, opcoes: p.opcoes, correta: p.correta, melhoria: p.melhoria || '', ops, resp, acertos: ops[p.correta], pct: resp ? Math.round(ops[p.correta] / resp * 100) : 0 }; });
+  const feitas = V.sess.status === 'resposta' ? V.sess.idx + 1 : Math.max(0, V.sess.idx), totalQ = V.q.questoes.length;
+  const Q = V.q.questoes.slice(0, Math.max(feitas, 0)), n = Q.length, porQ = Q.map((p, i) => { const ops = p.opcoes.map((_, k) => ps.filter(x => x['a' + i] === LETRAS[k]).length), resp = ops.reduce((a, b) => a + b, 0); return { tema: p.tema, texto: p.texto, opcoes: p.opcoes, correta: p.correta, melhoria: p.melhoria || '', ops, resp, acertos: ops[p.correta], pct: resp ? Math.round(ops[p.correta] / resp * 100) : 0 }; });
   const notas = ps.map(x => Q.reduce((a, p, i) => a + (x['a' + i] === LETRAS[p.correta] ? 1 : 0), 0)), resps = ps.map(x => Q.reduce((a, p, i) => a + (x['a' + i] ? 1 : 0), 0));
   const ativos = ps.filter((x, k) => resps[k] > 0), hist = [...Array(n + 1)].map((_, k) => notas.filter((v, j) => resps[j] > 0 && v === k).length);
   const media = porQ.reduce((a, q) => a + q.pct, 0) / (n || 1);
   const aprov = notas.filter((v, k) => resps[k] > 0 && v / n >= 0.85).length;
-  const R = { sid: V.s.sid, titulo: V.q.titulo, turma: V.q.turma, turmaNome: V.sess.turma || '', data: new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }), participantes: ps.length, ativos: ativos.length, media: Math.round(media), aprov, hist, porQ };
+  const R = { sid: V.s.sid, titulo: V.q.titulo, turma: V.q.turma, turmaNome: V.sess.turma || '', data: new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }), encerradoNa: (V.sess.status === 'resposta' ? V.sess.idx + 1 : Math.max(0, V.sess.idx)) < V.q.questoes.length ? `Encerrado antes do fim: ${V.sess.status === 'resposta' ? V.sess.idx + 1 : Math.max(0, V.sess.idx)} de ${V.q.questoes.length} questões corrigidas` : '', participantes: ps.length, ativos: ativos.length, media: Math.round(media), aprov, hist, porQ };
   try { await setDoc(doc(db, 'relatorios', V.s.sid), R); } catch {}
   localStorage.removeItem(LSK); relatorio(R, false);
 }
@@ -351,7 +354,7 @@ function relatorio(R, salvo) {
   const fracos = R.porQ.map((q, i) => ({ ...q, i })).filter(q => q.pct < 70 && q.resp).sort((a, b) => a.pct - b.pct), fortes = R.porQ.map((q, i) => ({ ...q, i })).filter(q => q.pct >= 85);
   const maxH = Math.max(1, ...R.hist), n = R.porQ.length;
   APP.innerHTML = barra('Turmas') + `<div class="rel entra" id="rel">
-  <div class="linha" style="justify-content:space-between"><div><div class="sobre" style="color:#B04A1C">Relatório da turma · ${esc(R.data)}</div><h2 style="margin-top:8px">${esc(R.titulo)}</h2><div style="color:#7A6E62">${esc(R.turmaNome)}</div></div>
+  <div class="linha" style="justify-content:space-between"><div><div class="sobre" style="color:#B04A1C">Relatório da turma · ${esc(R.data)}</div><h2 style="margin-top:8px">${esc(R.titulo)}</h2><div style="color:#7A6E62">${esc(R.turmaNome)}${R.encerradoNa ? ' · ' + esc(R.encerradoNa) : ''}</div></div>
   <div class="linha naoimprime"><button class="btn sec" id="ia" style="color:#2A211C;border-color:#CDBFAE">Análise com IA</button><button class="btn" id="pdf">Salvar em PDF</button></div></div>
   <div class="kpis"><div class="kpi"><b>${R.ativos}</b><span>pessoas responderam (de ${R.participantes} na sala)</span></div><div class="kpi"><b>${R.media}%</b><span>acerto médio da turma</span></div><div class="kpi"><b>${R.aprov}</b><span>pessoas com 85% ou mais (nota de aprovação da PSM)</span></div><div class="kpi"><b>${fracos.length}</b><span>questões abaixo de 70%</span></div></div>
   <div class="secao"><h3>Acerto por questão</h3>${R.porQ.map((q, i) => `<div class="qbar"><b>Q${i + 1}</b><div class="t"><i style="width:${q.pct}%;background:${cor(q.pct)}"></i><span>${esc(q.tema || q.texto)}</span></div><b style="text-align:right">${q.pct}%</b></div>`).join('')}</div>
