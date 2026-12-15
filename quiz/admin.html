@@ -157,6 +157,8 @@ function editor(q) {
     <div class="linha" style="justify-content:space-between"><div class="sobre" style="color:#B04A1C">Editor de quiz</div><div class="linha"><button class="btn sec peq" id="imp" style="color:#2A211C;border-color:#CDBFAE">Importar JSON</button>${q.id ? '<button class="btn sec peq" id="exc" style="color:#C0453B;border-color:#E7B7B1">Excluir quiz</button>' : ''}<button class="btn" id="salvar">Salvar</button></div></div>
     <div class="duas"><div><label>Título</label><input id="tit" value="${esc(q.titulo)}"></div><div><label>Tempo padrão (s)</label><input id="tmp" type="number" min="5" max="600" value="${q.tempo || 45}"></div><div><label>Questões</label><input disabled value="${q.questoes.length}"></div></div>
     <label>Subtítulo</label><input id="sub" value="${esc(q.subtitulo || '')}">
+    <label>Link fixo dos alunos (para o slide e o QR code)</label><input disabled value="${q.id ? BASE + '?q=' + q.id : 'Salve o quiz para gerar o link'}">
+    <label>Link curto (opcional, ex.: https://link.ginoterentim.com/quiz)</label><input id="lcurto" value="${esc(q.linkCurto || '')}">
     ${q.questoes.map((p, i) => `<div class="q" data-i="${i}"><div class="linha" style="justify-content:space-between"><b>Questão ${i + 1}</b><div class="linha"><button class="btn sec peq" data-sobe="${i}" style="color:#2A211C;border-color:#CDBFAE">↑</button><button class="btn sec peq" data-rem="${i}" style="color:#C0453B;border-color:#E7B7B1">Remover</button></div></div>
       <div class="duas"><div><label>Tema</label><input data-k="tema" value="${esc(p.tema || '')}"></div><div><label>Tempo próprio (s)</label><input data-k="tempo" type="number" placeholder="padrão" value="${p.tempo || ''}"></div><div></div></div>
       <label>Enunciado</label><textarea data-k="texto">${esc(p.texto)}</textarea>
@@ -167,7 +169,7 @@ function editor(q) {
     <button class="btn ouro" id="maisq">+ Nova questão</button></div>`;
     ligaBarra(() => turma(q.turma));
     const coleta = () => {
-      q.titulo = $('#tit').value.trim(); q.subtitulo = $('#sub').value.trim(); q.tempo = +$('#tmp').value || 45;
+      q.titulo = $('#tit').value.trim(); q.subtitulo = $('#sub').value.trim(); q.linkCurto = $('#lcurto').value.trim(); q.tempo = +$('#tmp').value || 45;
       document.querySelectorAll('.q').forEach(el => { const p = q.questoes[+el.dataset.i]; el.querySelectorAll('[data-k]').forEach(f => p[f.dataset.k] = f.dataset.k === 'tempo' ? (+f.value || null) : f.value.trim()); p.opcoes = [...el.querySelectorAll('[data-op]')].map(f => f.value.trim()); const c = el.querySelector('input[type=radio]:checked'); p.correta = c ? +c.value : 0; });
     };
     $('#maisq').onclick = () => { coleta(); q.questoes.push({ tema: '', texto: '', opcoes: ['', '', '', ''], correta: 0, justificativa: '', melhoria: '' }); desenha(); };
@@ -186,6 +188,7 @@ function pararPoll() { clearInterval(pollT); clearInterval(tickT); }
 async function abrir(q) {
   if (!q.questoes?.length) return alert('O quiz não tem questões.');
   const t = turmas.find(x => x.id === q.turma) || {}, sid = novoId(10);
+  try { const ab = await getDocs(query(collection(db, 'sessoes'), where('quizId', '==', q.id), where('aberto', '==', true))); for (const d of ab.docs) await updateDoc(d.ref, { aberto: false, status: 'fim' }); } catch {}
   await setDoc(doc(db, 'sessoes', sid), { titulo: q.titulo, turma: t.nome || '', turmaId: q.turma, quizId: q.id, total: q.questoes.length, status: 'lobby', aberto: true, idx: -1, gabarito: {}, criado: serverTimestamp() });
   const s = { sid, quizId: q.id, res: [] }; localStorage.setItem(LSK, JSON.stringify(s));
   V = { s, q, sess: { status: 'lobby', idx: -1, turma: t.nome || '' } }; lobby();
@@ -194,7 +197,7 @@ function retomar(s, sess) {
   const q = quizzes.find(x => x.id === s.quizId); if (!q) { localStorage.removeItem(LSK); return home(); }
   V = { s, q, sess }; if (sess.status === 'lobby') lobby(); else if (sess.status === 'pergunta') telaPergunta(); else if (sess.status === 'resposta') telaResposta(sess.revelado, false);
 }
-const linkSess = () => BASE + '?s=' + V.s.sid;
+const linkSess = () => V.q.linkCurto || (BASE + '?q=' + V.q.id);
 const salvaS = () => localStorage.setItem(LSK, JSON.stringify(V.s));
 async function contar() { try { return (await getCountFromServer(collection(db, 'sessoes', V.s.sid, 'p'))).data().count; } catch { return V.logados || 0; } }
 async function contarOpcoes(i) {

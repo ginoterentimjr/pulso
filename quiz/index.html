@@ -43,17 +43,25 @@ footer{text-align:center;font-size:11px;color:var(--cinza);letter-spacing:.12em;
 </main>
 <script type="module">
 import { db, LETRAS, esc, fundo, anel } from './fb.js';
-import { doc, onSnapshot, setDoc, updateDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { doc, onSnapshot, setDoc, updateDoc, serverTimestamp, collection, query, where } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { comemorar } from './fx.js';
 fundo('hex');
 const $ = s => document.querySelector(s), tela = $('#tela');
-const sid = new URLSearchParams(location.search).get('s');
+const QS = new URLSearchParams(location.search), sid = QS.get('s'), quizFixo = QS.get('q');
 const LS = k => 'quiz.' + k + '.' + sid;
 const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(LS(k))) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(LS(k), JSON.stringify(v)); } catch {} } };
 let pid = ls.get('pid'); if (!pid) { pid = [...crypto.getRandomValues(new Uint8Array(15))].map(b => b.toString(36).padStart(2, '0')).join('').slice(0, 24); ls.set('pid', pid); }
 let entrou = ls.get('entrou', false), resp = ls.get('resp', {}), S = null, timer = 0, comemorado = ls.get('comemorado', {}), ultimaTela = '';
 const pref = doc(db, 'sessoes', sid || 'x', 'p', pid);
-if (!sid) render('<div class="espera"><div class="titulo">Endereço incompleto</div><div class="lede">Use o link ou o QR code que aparece na tela da aula.</div></div>', 'erro');
+if (!sid && quizFixo) {
+  render(espera('O quiz ainda não foi aberto', 'Mantenha esta página aberta. Assim que o professor abrir o quiz, você entra automaticamente.'), 'aguarda');
+  onSnapshot(query(collection(db, 'sessoes'), where('quizId', '==', quizFixo), where('aberto', '==', true)), snap => {
+    if (snap.empty) return;
+    const d = snap.docs.sort((a, b) => (b.data().criado?.toMillis?.() || 0) - (a.data().criado?.toMillis?.() || 0))[0];
+    location.replace(location.pathname + '?s=' + d.id);
+  }, e => render(`<div class="espera"><div class="titulo">Sem conexão</div><div class="lede">Verifique a internet e recarregue a página.</div></div>`, 'erro'));
+}
+else if (!sid) render('<div class="espera"><div class="titulo">Endereço incompleto</div><div class="lede">Use o link ou o QR code que aparece na tela da aula.</div></div>', 'erro');
 else onSnapshot(doc(db, 'sessoes', sid), snap => { S = snap.exists() ? snap.data() : null; desenha(); }, e => render(`<div class="espera"><div class="titulo">Sem conexão</div><div class="lede">Verifique a internet. A página volta sozinha.</div></div>`, 'erro'));
 function render(h, chave) { if (chave && chave === ultimaTela) return false; ultimaTela = chave || Math.random(); tela.innerHTML = h; return true; }
 function espera(t, l) { return `<div class="espera entra"><div class="pulso"></div><div class="titulo">${t}</div><div class="lede">${l}</div></div>`; }
