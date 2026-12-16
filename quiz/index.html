@@ -51,15 +51,15 @@ import { doc, onSnapshot, setDoc, updateDoc, serverTimestamp, collection, query,
 import { comemorar } from './fx.js';
 fundo('hex');
 const $ = s => document.querySelector(s), tela = $('#tela');
-const QS = new URLSearchParams(location.search), sid = QS.get('s'), quizFixo = QS.get('q');
+const QS = new URLSearchParams(location.search), sid = QS.get('s'), quizFixo = QS.get('q'), turmaFixa = QS.get('t');
 const LS = k => 'quiz.' + k + '.' + sid;
 const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(LS(k))) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(LS(k), JSON.stringify(v)); } catch {} } };
 let pid = ls.get('pid'); if (!pid) { pid = [...crypto.getRandomValues(new Uint8Array(15))].map(b => b.toString(36).padStart(2, '0')).join('').slice(0, 24); ls.set('pid', pid); }
 let sel = {}, entrou = ls.get('entrou', false), resp = ls.get('resp', {}), S = null, timer = 0, comemorado = ls.get('comemorado', {}), ultimaTela = '';
 const pref = doc(db, 'sessoes', sid || 'x', 'p', pid);
-if (!sid && quizFixo) {
+if (!sid && (quizFixo || turmaFixa)) {
   render(espera('O quiz ainda não foi aberto', 'Mantenha esta página aberta. Assim que o professor abrir o quiz, você entra automaticamente.'), 'aguarda');
-  onSnapshot(query(collection(db, 'sessoes'), where('quizId', '==', quizFixo), where('aberto', '==', true)), snap => {
+  onSnapshot(query(collection(db, 'sessoes'), quizFixo ? where('quizId', '==', quizFixo) : where('turmaId', '==', turmaFixa), where('aberto', '==', true)), snap => {
     if (snap.empty) return;
     const d = snap.docs.sort((a, b) => (b.data().criado?.toMillis?.() || 0) - (a.data().criado?.toMillis?.() || 0))[0];
     location.replace(location.pathname + '?s=' + d.id);

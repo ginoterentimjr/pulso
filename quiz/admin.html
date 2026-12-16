@@ -231,6 +231,7 @@ function editor(q) {
     <div class="duas"><div><label>Título</label><input id="tit" value="${esc(q.titulo)}"></div><div><label>Tempo padrão (s)</label><input id="tmp" type="number" min="5" max="600" value="${q.tempo || 45}"></div><div><label>Questões</label><input disabled value="${q.questoes.length}"></div></div>
     <label>Subtítulo</label><input id="sub" value="${esc(q.subtitulo || '')}">
     <label>Link fixo dos alunos (para o slide e o QR code)</label><input disabled value="${q.id ? BASE + '?q=' + q.id : 'Salve o quiz para gerar o link'}">
+    <label>Link da turma (abre o quiz aberto da turma, em qualquer encontro)</label><input disabled value="${BASE + '?t=' + q.turma}">
     <label>Link curto (opcional, ex.: https://link.ginoterentim.com/quiz)</label><input id="lcurto" value="${esc(q.linkCurto || '')}">
     ${q.questoes.map((p, i) => `<div class="q" data-i="${i}"><div class="linha" style="justify-content:space-between"><b>Questão ${i + 1}</b><div class="linha"><button class="btn sec peq" data-sobe="${i}" style="color:#2A211C;border-color:#CDBFAE">↑</button><button class="btn sec peq" data-rem="${i}" style="color:#C0453B;border-color:#E7B7B1">Remover</button></div></div>
       <div class="duas"><div><label>Tema</label><input data-k="tema" value="${esc(p.tema || '')}"></div><div><label>Tempo próprio (s)</label><input data-k="tempo" type="number" placeholder="padrão" value="${p.tempo || ''}"></div><div></div></div>
@@ -261,7 +262,7 @@ function pararPoll() { clearInterval(pollT); clearInterval(tickT); }
 async function abrir(q) {
   if (!q.questoes?.length) return alert('O quiz não tem questões.');
   const t = turmas.find(x => x.id === q.turma) || {}, sid = novoId(10);
-  try { const ab = await getDocs(query(collection(db, 'sessoes'), where('quizId', '==', q.id), where('aberto', '==', true))); for (const d of ab.docs) await updateDoc(d.ref, { aberto: false, status: 'fim' }); } catch {}
+  for (const filtro of [where('quizId', '==', q.id), where('turmaId', '==', q.turma)]) { try { const ab = await getDocs(query(collection(db, 'sessoes'), filtro, where('aberto', '==', true))); for (const d of ab.docs) await updateDoc(d.ref, { aberto: false, status: 'fim' }); } catch {} }
   await setDoc(doc(db, 'sessoes', sid), { titulo: q.titulo, turma: t.nome || '', turmaId: q.turma, quizId: q.id, total: q.questoes.length, status: 'lobby', aberto: true, idx: -1, gabarito: {}, criado: serverTimestamp() });
   const s = { sid, quizId: q.id, res: [] }; localStorage.setItem(LSK, JSON.stringify(s));
   V = { s, q, sess: { status: 'lobby', idx: -1, turma: t.nome || '' } }; lobby();
