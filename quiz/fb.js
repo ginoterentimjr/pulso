@@ -1,5 +1,5 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { initializeFirestore } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 export const app = initializeApp({
   apiKey: 'AIzaSyA0wHwxDeVZZkEz8fR-klUBGwnf1JHtUiQ',
   authDomain: 'quiz-gino-terentim.firebaseapp.com',
@@ -8,7 +8,7 @@ export const app = initializeApp({
   messagingSenderId: '923686898739',
   appId: '1:923686898739:web:d039f625649222d2386746'
 });
-export const db = getFirestore(app);
+export const db = initializeFirestore(app, { experimentalForceLongPolling: true });
 export const LETRAS = ['A', 'B', 'C', 'D', 'E', 'F'];
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export function fundo(tipo = 'hex') {

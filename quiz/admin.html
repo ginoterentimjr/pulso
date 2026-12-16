@@ -37,7 +37,7 @@ main{min-height:100vh;padding:26px 44px 40px;max-width:1500px;margin:0 auto}
 .qr img{width:min(36vw,420px);height:auto;image-rendering:pixelated}
 .grande{font-size:clamp(56px,8vw,120px);font-weight:700;line-height:1;color:var(--laranja);font-variant-numeric:tabular-nums}
 .link{font-size:20px;font-weight:600;color:var(--creme);word-break:break-all}
-.perg{display:grid;grid-template-columns:1fr 250px;gap:34px;flex:1}
+.perg{display:grid;grid-template-columns:1fr 280px;gap:34px;flex:1}
 .enun{font-size:clamp(28px,2.7vw,44px);font-weight:600;line-height:1.25}
 .alts{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:26px}
 .alt{position:relative;display:flex;gap:16px;align-items:center;padding:18px 20px;border-radius:22px;background:rgba(246,242,236,.07);border:1.5px solid rgba(246,242,236,.13);font-size:clamp(17px,1.35vw,23px);line-height:1.35;overflow:hidden;transition:opacity .4s,border-color .4s,background .4s}
@@ -106,6 +106,17 @@ main{min-height:100vh;padding:26px 44px 40px;max-width:1500px;margin:0 auto}
 .qr-img svg{width:100%;height:auto;display:block}
 .qr-ou{font-size:13px;color:#8D8377;margin:18px 0 4px;letter-spacing:.06em}
 .qr-link span{display:block;font-size:clamp(15px,1.2vw,19px);font-weight:500;color:#6E645A}.qr-link b{display:block;font-size:clamp(26px,2.4vw,38px);font-weight:700;color:var(--laranja);line-height:1.15}
+
+.rank{width:100%;margin-top:22px;text-align:left}.rank .rot{text-align:center;margin-bottom:8px}
+.rk{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;padding:8px 12px;border-radius:12px;background:rgba(246,242,236,.06);margin:5px 0;animation:surge .5s both;font-size:15px}
+.rk b{color:var(--ouro);font-size:16px}.rk span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rk em{font-style:normal;font-weight:700;color:var(--creme)}.rk em small{display:block;font-size:11px;color:#9FE0B3;font-weight:600;text-align:right}
+.perg .lado{width:280px}
+.podio-grade{display:grid;grid-template-columns:1.2fr .8fr;gap:5vw;align-items:end;flex:1}
+.podio{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:end;margin-top:30px;max-width:720px}
+.deg{text-align:center;animation:sobe .8s cubic-bezier(.2,.8,.2,1) both}.pn{font-size:22px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pp{font-size:14px;color:var(--ouro);margin:4px 0 10px}
+.bloco{border-radius:18px 18px 0 0;display:grid;place-items:start center;padding-top:14px}.bloco b{font-size:44px;color:#1B1512}
+.top10{background:rgba(27,21,18,.55);border:1px solid rgba(201,162,77,.28);border-radius:22px;padding:20px}
+@keyframes sobe{from{transform:translateY(60px);opacity:0}to{transform:none;opacity:1}}
 </style>
 </head>
 <body>
@@ -114,7 +125,7 @@ main{min-height:100vh;padding:26px 44px 40px;max-width:1500px;margin:0 auto}
 import { db, LETRAS, esc, fundo, anel } from './fb.js';
 import { app } from './fb.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, query, where, orderBy, getCountFromServer, serverTimestamp, deleteField } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { collection, doc, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, deleteDoc, addDoc, query, where, orderBy, getCountFromServer, serverTimestamp, deleteField } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { comemorar, sortear } from './fx.js';
 fundo('hex');
 const auth = getAuth(app), $ = s => document.querySelector(s), APP = $('#app');
@@ -251,11 +262,11 @@ function lobby() {
     <div class="lob-esq">
       <div class="sobre">Quiz ao vivo · ${esc(V.sess.turma || '')}</div>
       <h1 class="lob-tit">${tit.length > 1 ? `${tit[0].trim()} · <em>${tit.slice(1).join('·').trim()}</em>` : tit[0]}</h1>
-      <p class="lob-sub">${n} questões no estilo das provas PSM e PSPO · ${tempo} segundos para cada uma · respostas anônimas</p>
+      <p class="lob-sub">${n} questões no estilo das provas PSM e PSPO · ${tempo} segundos para cada uma · a resposta certa e rápida vale mais pontos</p>
       <div class="passos">
         <div class="passo"><span class="disco">${ico('cam')}</span><b>1</b><span>Aponte a câmera do celular para o QR code</span></div>
-        <div class="passo"><span class="disco ouro">${ico('pessoa')}</span><b>2</b><span>Escreva o seu nome, se quiser, e toque em Entrar</span></div>
-        <div class="passo"><span class="disco azul">${ico('tempo')}</span><b>3</b><span>Responda no tempo e acompanhe a correção</span></div>
+        <div class="passo"><span class="disco ouro">${ico('pessoa')}</span><b>2</b><span>Escolha um apelido e toque em Entrar</span></div>
+        <div class="passo"><span class="disco azul">${ico('tempo')}</span><b>3</b><span>Marque, confirme e acompanhe o ranking</span></div>
       </div>
       <div class="lob-base">
         <div class="contador"><span class="disco grande-d">${ico('grupo')}</span><div><div class="num" id="nlog">0</div><div class="rot">pessoas na sala</div></div><div class="pontos" id="pontos"></div></div>
@@ -282,9 +293,9 @@ async function abrirPergunta(i) {
   pararPoll();
   const p = V.q.questoes[i], tempo = p.tempo || V.q.tempo || 45;
   const pergunta = { texto: p.texto, opcoes: p.opcoes, tempo, tema: p.tema || '' };
-  const sess = { status: 'pergunta', idx: i, rodada: i + '-' + Date.now().toString(36), pergunta, inicio: Date.now(), encerrada: false, revelado: deleteField() };
+  const sess = { status: 'pergunta', idx: i, rodada: i + '-' + Date.now().toString(36), pergunta, inicio: Date.now(), inicioSrv: serverTimestamp(), encerrada: false, revelado: deleteField(), gq: {} };
   await updateDoc(doc(db, 'sessoes', V.s.sid), sess);
-  V.sess = { ...V.sess, ...sess, revelado: null }; telaPergunta();
+  V.sess = { ...V.sess, ...sess, revelado: null, gq: {} }; telaPergunta();
 }
 function telaPergunta() {
   pararPoll();
@@ -309,10 +320,16 @@ async function revelar() {
   pararPoll();
   const i = V.sess.idx, p = V.q.questoes[i];
   if ($('#ver')) { $('#ver').disabled = true; $('#ver').textContent = 'Apurando…'; }
-  const ops = (await contarOpcoes(i)).map(x => x || 0), resp = ops.reduce((a, b) => a + b, 0), acertos = ops[p.correta] || 0;
+  const sd = (await getDocFromServer(doc(db, 'sessoes', V.s.sid))).data() || {}, t0 = sd.inicioSrv?.toMillis?.() || 0, T = (sd.pergunta?.tempo || 30) * 1000;
+  const docs = (await getDocs(collection(db, 'sessoes', V.s.sid, 'p'))).docs;
+  const ops = p.opcoes.map((_, k) => docs.filter(d => d.data()['a' + i] === LETRAS[k]).length), resp = ops.reduce((a, b) => a + b, 0), acertos = ops[p.correta] || 0;
+  const pl = { ...(sd.pl || {}) }, gq = {}, nm = {};
+  for (const d of docs) { const x = d.data(); nm[d.id] = x.nome || 'Participante'; if (!(d.id in pl)) pl[d.id] = 0;
+    if (x['a' + i] === LETRAS[p.correta]) { const dt = Math.max(0, (x.u?.toMillis?.() || t0 + T) - t0); if (!t0 || dt <= T + 4000) { const g = Math.round(1000 - 500 * Math.min(1, dt / T)); gq[d.id] = g; pl[d.id] += g; } } }
+  const top = Object.entries(pl).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => ({ n: nm[k] || 'Participante', p: v, g: gq[k] || 0 }));
   const pct = resp ? Math.round(acertos / resp * 100) : 0, comem = resp > 0 && acertos / resp > 0.5, efeito = comem ? sortear() : -1;
-  const revelado = { correta: p.correta, justificativa: p.justificativa || '', dist: ops, respondentes: resp, acertos, pct, comemorar: comem, efeito };
-  await updateDoc(doc(db, 'sessoes', V.s.sid), { status: 'resposta', encerrada: true, revelado, ['gabarito.' + i]: p.correta });
+  const revelado = { correta: p.correta, justificativa: p.justificativa || '', dist: ops, respondentes: resp, acertos, pct, comemorar: comem, efeito, top };
+  await updateDoc(doc(db, 'sessoes', V.s.sid), { status: 'resposta', encerrada: true, revelado, pl, gq, ['gabarito.' + i]: p.correta });
   V.sess.status = 'resposta'; V.sess.revelado = revelado; V.s.res[i] = { ops, resp, acertos, pct, logados: V.logados || 0 }; salvaS();
   telaResposta(revelado, true);
 }
@@ -323,7 +340,7 @@ function telaResposta(v, celebrar) {
   <div class="perg"><div><span class="chip">${esc(P.tema)}</span><div class="enun" style="margin-top:16px;font-size:clamp(24px,2.2vw,36px)">${esc(P.texto)}</div>
     <div class="alts">${P.opcoes.map((o, k) => `<div class="alt ${k === v.correta ? 'certa' : 'apaga'}"><i class="barra-v" data-w="${v.respondentes ? v.dist[k] / v.respondentes * 100 : 0}"></i><span class="letra l${LETRAS[k]}">${k === v.correta ? '✓' : LETRAS[k]}</span><span>${esc(o)}</span><span class="n">${v.dist[k]} · ${v.respondentes ? Math.round(v.dist[k] / v.respondentes * 100) : 0}%</span></div>`).join('')}</div>
     <div class="just"><b>JUSTIFICATIVA</b>${esc(v.justificativa)}</div></div>
-    <div class="lado" style="justify-content:center"><div class="cont"><div class="pct" style="color:${v.pct > 50 ? '#9FE0B3' : '#F2A79F'}">${v.pct}%</div><div class="rot" style="margin-top:8px">ACERTARAM</div><div class="aviso" style="margin-top:8px">${v.acertos} de ${v.respondentes} respostas</div></div></div></div>
+    <div class="lado" style="justify-content:center"><div class="cont"><div class="pct" style="color:${v.pct > 50 ? '#9FE0B3' : '#F2A79F'}">${v.pct}%</div><div class="rot" style="margin-top:8px">ACERTARAM</div><div class="aviso" style="margin-top:8px">${v.acertos} de ${v.respondentes} respostas</div></div>${rankHtml(v.top)}</div></div>
   <div class="controles">${ult ? '' : '<button class="btn sec peq" id="fimq" style="margin-right:auto">Encerrar o quiz agora</button>'}${v.comemorar ? '<button class="btn sec" id="festa">Comemorar de novo</button>' : ''}<button class="btn" id="prox">${ult ? 'Encerrar e ver o relatório' : 'Próxima questão →'}</button></div></div>`;
   requestAnimationFrame(() => setTimeout(() => document.querySelectorAll('.barra-v').forEach(b => b.style.width = b.dataset.w + '%'), 60));
   if (celebrar && v.comemorar) setTimeout(() => comemorar(v.efeito, v.pct), 500);
@@ -334,19 +351,33 @@ document.addEventListener('keydown', e => {
   if (e.target.matches('input,textarea')) return;
   if (e.code === 'Space') { const b = $('#comecar') || $('#prox') || (V.sess?.status === 'pergunta' && $('#ver')); if (b && !b.disabled) { e.preventDefault(); b.click(); } }
 });
+
+function rankHtml(top) { if (!top || !top.length) return ''; return `<div class="rank"><div class="rot">CLASSIFICAÇÃO</div>${top.map((r, k) => `<div class="rk" style="animation-delay:${k * 120}ms"><b>${k + 1}</b><span>${esc(r.n)}</span><em>${r.p.toLocaleString('pt-BR')}${r.g ? `<small>+${r.g}</small>` : ''}</em></div>`).join('')}</div>`; }
+function podio(R) {
+  pararPoll(); const t = R.rank || [], c = [t[1], t[0], t[2]], alt = [150, 210, 110], cor = ['#C0C4C8', '#C9A24D', '#B87333'], pos = [2, 1, 3];
+  APP.innerHTML = `<div class="palco entra">${cab(`<span class="chip" style="font-size:16px">Ranking final</span>`)}
+  <div class="podio-grade"><div><div class="sobre">Quiz encerrado</div><h1 class="lob-tit">O pódio <em>da turma</em></h1>
+  <div class="podio">${c.map((r, k) => r ? `<div class="deg" style="animation-delay:${[400, 900, 0][k]}ms"><div class="pn">${esc(r.n)}</div><div class="pp">${r.p.toLocaleString('pt-BR')} pontos</div><div class="bloco" style="height:${alt[k]}px;background:linear-gradient(180deg,${cor[k]},rgba(27,21,18,.6))"><b>${pos[k]}º</b></div></div>` : '<div></div>').join('')}</div></div>
+  <div class="top10"><div class="rot" style="color:var(--ouro);letter-spacing:.2em;font-size:12px;margin-bottom:10px">OS DEZ PRIMEIROS</div>${t.slice(0, 10).map((r, k) => `<div class="rk" style="animation-delay:${1200 + k * 90}ms"><b>${k + 1}</b><span>${esc(r.n)}</span><em>${r.p.toLocaleString('pt-BR')}</em></div>`).join('') || '<div class="aviso">Sem participantes pontuados.</div>'}</div></div>
+  <div class="controles"><button class="btn" id="verrel">Ver o relatório da turma →</button></div></div>`;
+  setTimeout(() => comemorar(-1, R.media), 1300);
+  $('#verrel').onclick = () => relatorio(R, false);
+}
 async function encerrar() {
   pararPoll(); APP.innerHTML = '<div class="vazio">Apurando o relatório…</div>';
   await updateDoc(doc(db, 'sessoes', V.s.sid), { status: 'fim', aberto: false, encerrada: true });
-  const ps = (await getDocs(collection(db, 'sessoes', V.s.sid, 'p'))).docs.map(d => d.data());
+  const pdocs = (await getDocs(collection(db, 'sessoes', V.s.sid, 'p'))).docs, ps = pdocs.map(d => d.data());
+  const sdF = (await getDocFromServer(doc(db, 'sessoes', V.s.sid))).data() || {}, plF = sdF.pl || {}, nmF = Object.fromEntries(pdocs.map(d => [d.id, d.data().nome || 'Participante']));
+  const rank = Object.entries(plF).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => ({ n: nmF[k] || 'Participante', p: v }));
   const feitas = V.sess.status === 'resposta' ? V.sess.idx + 1 : Math.max(0, V.sess.idx), totalQ = V.q.questoes.length;
   const Q = V.q.questoes.slice(0, Math.max(feitas, 0)), n = Q.length, porQ = Q.map((p, i) => { const ops = p.opcoes.map((_, k) => ps.filter(x => x['a' + i] === LETRAS[k]).length), resp = ops.reduce((a, b) => a + b, 0); return { tema: p.tema, texto: p.texto, opcoes: p.opcoes, correta: p.correta, melhoria: p.melhoria || '', ops, resp, acertos: ops[p.correta], pct: resp ? Math.round(ops[p.correta] / resp * 100) : 0 }; });
   const notas = ps.map(x => Q.reduce((a, p, i) => a + (x['a' + i] === LETRAS[p.correta] ? 1 : 0), 0)), resps = ps.map(x => Q.reduce((a, p, i) => a + (x['a' + i] ? 1 : 0), 0));
   const ativos = ps.filter((x, k) => resps[k] > 0), hist = [...Array(n + 1)].map((_, k) => notas.filter((v, j) => resps[j] > 0 && v === k).length);
   const media = porQ.reduce((a, q) => a + q.pct, 0) / (n || 1);
   const aprov = notas.filter((v, k) => resps[k] > 0 && v / n >= 0.85).length;
-  const R = { sid: V.s.sid, titulo: V.q.titulo, turma: V.q.turma, turmaNome: V.sess.turma || '', data: new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }), encerradoNa: (V.sess.status === 'resposta' ? V.sess.idx + 1 : Math.max(0, V.sess.idx)) < V.q.questoes.length ? `Encerrado antes do fim: ${V.sess.status === 'resposta' ? V.sess.idx + 1 : Math.max(0, V.sess.idx)} de ${V.q.questoes.length} questões corrigidas` : '', participantes: ps.length, ativos: ativos.length, media: Math.round(media), aprov, hist, porQ };
+  const R = { sid: V.s.sid, titulo: V.q.titulo, turma: V.q.turma, turmaNome: V.sess.turma || '', data: new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }), encerradoNa: (V.sess.status === 'resposta' ? V.sess.idx + 1 : Math.max(0, V.sess.idx)) < V.q.questoes.length ? `Encerrado antes do fim: ${V.sess.status === 'resposta' ? V.sess.idx + 1 : Math.max(0, V.sess.idx)} de ${V.q.questoes.length} questões corrigidas` : '', rank, participantes: ps.length, ativos: ativos.length, media: Math.round(media), aprov, hist, porQ };
   try { await setDoc(doc(db, 'relatorios', V.s.sid), R); } catch {}
-  localStorage.removeItem(LSK); relatorio(R, false);
+  localStorage.removeItem(LSK); podio(R);
 }
 function cor(p) { return p >= 85 ? '#3E8E5A' : p >= 60 ? '#C9A24D' : '#E5662C'; }
 function relatorio(R, salvo) {
@@ -359,7 +390,7 @@ function relatorio(R, salvo) {
   <div class="kpis"><div class="kpi"><b>${R.ativos}</b><span>pessoas responderam (de ${R.participantes} na sala)</span></div><div class="kpi"><b>${R.media}%</b><span>acerto médio da turma</span></div><div class="kpi"><b>${R.aprov}</b><span>pessoas com 85% ou mais (nota de aprovação da PSM)</span></div><div class="kpi"><b>${fracos.length}</b><span>questões abaixo de 70%</span></div></div>
   <div class="secao"><h3>Acerto por questão</h3>${R.porQ.map((q, i) => `<div class="qbar"><b>Q${i + 1}</b><div class="t"><i style="width:${q.pct}%;background:${cor(q.pct)}"></i><span>${esc(q.tema || q.texto)}</span></div><b style="text-align:right">${q.pct}%</b></div>`).join('')}</div>
   <div class="secao"><h3>Distribuição dos acertos individuais</h3><div class="hist">${R.hist.map((v, k) => `<div style="height:${v / maxH * 100}%"><em>${v || ''}</em><span>${k}</span></div>`).join('')}</div><div style="text-align:center;color:#7A6E62;font-size:13px;margin-top:28px">número de questões certas (de ${n})</div></div>
-  <div class="secao"><h3>Pontos de melhoria</h3>${fracos.length ? fracos.map(q => { const errada = q.ops.map((v, k) => ({ v, k })).filter(x => x.k !== q.correta).sort((a, b) => b.v - a.v)[0]; return `<div class="melhoria"><h4>Q${q.i + 1} · ${esc(q.tema)} · ${q.pct}% de acerto</h4><p>${esc(q.texto)}</p><p><b>Resposta certa:</b> ${LETRAS[q.correta]}) ${esc(q.opcoes[q.correta])}${errada && errada.v ? `<br><b>Erro mais frequente:</b> ${LETRAS[errada.k]}) ${esc(q.opcoes[errada.k])} (${errada.v} pessoas)` : ''}</p>${q.melhoria ? `<p><b>Recomendação:</b> ${esc(q.melhoria)}</p>` : ''}</div>`; }).join('') : '<p>Nenhuma questão ficou abaixo de 70% de acerto.</p>'}</div>
+  ${(R.rank || []).length ? `<div class="secao"><h3>Ranking final</h3>${R.rank.map((r, k) => `<div class="qbar"><b>${k + 1}º</b><div class="t" style="background:#fff"><span>${esc(r.n)}</span></div><b style="text-align:right">${r.p.toLocaleString('pt-BR')}</b></div>`).join('')}</div>` : ''}<div class="secao"><h3>Pontos de melhoria</h3>${fracos.length ? fracos.map(q => { const errada = q.ops.map((v, k) => ({ v, k })).filter(x => x.k !== q.correta).sort((a, b) => b.v - a.v)[0]; return `<div class="melhoria"><h4>Q${q.i + 1} · ${esc(q.tema)} · ${q.pct}% de acerto</h4><p>${esc(q.texto)}</p><p><b>Resposta certa:</b> ${LETRAS[q.correta]}) ${esc(q.opcoes[q.correta])}${errada && errada.v ? `<br><b>Erro mais frequente:</b> ${LETRAS[errada.k]}) ${esc(q.opcoes[errada.k])} (${errada.v} pessoas)` : ''}</p>${q.melhoria ? `<p><b>Recomendação:</b> ${esc(q.melhoria)}</p>` : ''}</div>`; }).join('') : '<p>Nenhuma questão ficou abaixo de 70% de acerto.</p>'}</div>
   ${fortes.length ? `<div class="secao"><h3>Temas consolidados (85% ou mais)</h3><p>${fortes.map(q => `Q${q.i + 1} · ${esc(q.tema)} (${q.pct}%)`).join(' · ')}</p></div>` : ''}
   <div class="secao" id="iabox">${R.ia ? `<div class="ia"><h4>ANÁLISE COM IA</h4>${R.ia}</div>` : ''}</div>
   <p style="color:#7A6E62;font-size:12px;margin-top:30px">Gino Terentim · Rethinking Learning · Respostas anônimas. A análise com IA, quando presente, foi gerada automaticamente e pode conter imprecisões.</p></div>`;

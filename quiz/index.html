@@ -18,6 +18,10 @@ header{display:flex;justify-content:space-between;align-items:center;margin-bott
 .op:active{transform:scale(.98)}
 .op.sel{border-color:var(--laranja);background:rgba(229,102,44,.18)}
 .op.apaga{opacity:.35}
+.op.fixa{border-color:var(--ouro);background:rgba(201,162,77,.2)}
+#conf{width:100%;font-size:18px;padding:16px}
+#conf:disabled{opacity:.4}
+.pts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.pts div{background:rgba(246,242,236,.06);border:1px solid rgba(246,242,236,.12);border-radius:16px;padding:12px;text-align:center}.pts b{display:block;font-size:24px;color:var(--ouro)}.pts span{font-size:11px;letter-spacing:.14em;color:var(--cinza)}
 .op.certa{border-color:#6FC08A;background:rgba(62,142,90,.22)}
 .op.errada{border-color:var(--vermelho);background:rgba(192,69,59,.18)}
 .topo{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -39,11 +43,11 @@ footer{text-align:center;font-size:11px;color:var(--cinza);letter-spacing:.12em;
     <span class="chip" id="prog" hidden></span>
   </header>
   <section class="tela" id="tela"><div class="espera"><div class="pulso"></div><div class="lede">Conectando…</div></div></section>
-  <footer>QUIZ AO VIVO · RESPOSTAS ANÔNIMAS</footer>
+  <footer>QUIZ AO VIVO · A TURMA VÊ SÓ O SEU APELIDO NO RANKING</footer>
 </main>
 <script type="module">
 import { db, LETRAS, esc, fundo, anel } from './fb.js';
-import { doc, onSnapshot, setDoc, updateDoc, serverTimestamp, collection, query, where } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { doc, onSnapshot, setDoc, updateDoc, serverTimestamp, collection, query, where, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { comemorar } from './fx.js';
 fundo('hex');
 const $ = s => document.querySelector(s), tela = $('#tela');
@@ -51,7 +55,7 @@ const QS = new URLSearchParams(location.search), sid = QS.get('s'), quizFixo = Q
 const LS = k => 'quiz.' + k + '.' + sid;
 const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(LS(k))) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(LS(k), JSON.stringify(v)); } catch {} } };
 let pid = ls.get('pid'); if (!pid) { pid = [...crypto.getRandomValues(new Uint8Array(15))].map(b => b.toString(36).padStart(2, '0')).join('').slice(0, 24); ls.set('pid', pid); }
-let entrou = ls.get('entrou', false), resp = ls.get('resp', {}), S = null, timer = 0, comemorado = ls.get('comemorado', {}), ultimaTela = '';
+let sel = {}, entrou = ls.get('entrou', false), resp = ls.get('resp', {}), S = null, timer = 0, comemorado = ls.get('comemorado', {}), ultimaTela = '';
 const pref = doc(db, 'sessoes', sid || 'x', 'p', pid);
 if (!sid && quizFixo) {
   render(espera('O quiz ainda não foi aberto', 'Mantenha esta página aberta. Assim que o professor abrir o quiz, você entra automaticamente.'), 'aguarda');
@@ -62,7 +66,15 @@ if (!sid && quizFixo) {
   }, e => render(`<div class="espera"><div class="titulo">Sem conexão</div><div class="lede">Verifique a internet e recarregue a página.</div></div>`, 'erro'));
 }
 else if (!sid) render('<div class="espera"><div class="titulo">Endereço incompleto</div><div class="lede">Use o link ou o QR code que aparece na tela da aula.</div></div>', 'erro');
-else onSnapshot(doc(db, 'sessoes', sid), snap => { S = snap.exists() ? snap.data() : null; desenha(); }, e => render(`<div class="espera"><div class="titulo">Sem conexão</div><div class="lede">Verifique a internet. A página volta sozinha.</div></div>`, 'erro'));
+else {
+  const sref = doc(db, 'sessoes', sid); let assinatura = '';
+  const aplica = snap => { const d = snap.exists() ? snap.data() : null, k = d ? [d.status, d.rodada, d.aberto, d.encerrada, !!d.revelado].join('|') : 'x'; const igual = k === assinatura && S; S = d; if (igual) return; assinatura = k; desenha(); };
+  onSnapshot(sref, aplica, e => render(`<div class="espera"><div class="titulo">Sem conexão</div><div class="lede">Verifique a internet. A página volta sozinha.</div></div>`, 'erro'));
+  const confere = () => getDocFromServer(sref).then(aplica).catch(() => {});
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && confere());
+  addEventListener('online', confere); addEventListener('focus', confere);
+  setInterval(() => document.visibilityState === 'visible' && confere(), 20000);
+}
 function render(h, chave) { if (chave && chave === ultimaTela) return false; ultimaTela = chave || Math.random(); tela.innerHTML = h; return true; }
 function espera(t, l) { return `<div class="espera entra"><div class="pulso"></div><div class="titulo">${t}</div><div class="lede">${l}</div></div>`; }
 function desenha() {
@@ -75,8 +87,8 @@ function desenha() {
     if (render(`<div class="entra" style="display:grid;gap:16px">
       <div class="sobre">${esc(S.turma || '')}</div>
       <div class="titulo">${esc(S.titulo || 'Quiz ao vivo')}</div>
-      <div class="lede">${S.total} questões, com tempo para cada uma. As respostas são anônimas; o nome é opcional.</div>
-      <input id="nome" maxlength="40" placeholder="Seu nome ou apelido (opcional)" autocomplete="nickname">
+      <div class="lede">${S.total} questões, com tempo para cada uma. A resposta certa e rápida vale mais pontos. Escolha um apelido: a turma vê só o apelido no ranking.</div>
+      <input id="nome" maxlength="20" placeholder="Seu apelido" autocomplete="nickname">
       <button class="btn" id="entrar">Entrar no quiz</button></div>`, 'entrar')) $('#entrar').onclick = entrar;
     return;
   }
@@ -87,9 +99,10 @@ function desenha() {
 }
 async function entrar() {
   const b = $('#entrar'); b.disabled = true; b.textContent = 'Entrando…';
-  const nome = $('#nome').value.trim().slice(0, 40);
+  const nome = $('#nome').value.trim().slice(0, 20);
+  if (!nome) { $('#nome').focus(); $('#nome').placeholder = 'Escreva um apelido para entrar'; b.disabled = false; b.textContent = 'Entrar no quiz'; return; }
   for (let t = 0; t < 4; t++) {
-    try { await setDoc(pref, nome ? { nome, t: serverTimestamp() } : { t: serverTimestamp() }); entrou = true; ls.set('entrou', true); ultimaTela = ''; return desenha(); }
+    try { await setDoc(pref, { nome, t: serverTimestamp() }); entrou = true; ls.set('entrou', true); ultimaTela = ''; return desenha(); }
     catch (e) { if (String(e.code).includes('permission')) { entrou = true; ls.set('entrou', true); ultimaTela = ''; return desenha(); } await new Promise(r => setTimeout(r, 800 * (t + 1))); }
   }
   b.disabled = false; b.textContent = 'Tentar de novo';
@@ -101,23 +114,26 @@ function pergunta() {
       <div class="topo"><span class="chip">${esc(p.tema || 'Questão ' + (i + 1))}</span><div class="anel" id="anel" style="--s:84px"></div></div>
       <div class="enun">${esc(p.texto)}</div>
       <div class="ops" id="ops">${p.opcoes.map((o, k) => `<button class="op" data-l="${LETRAS[k]}"><span class="letra l${LETRAS[k]}">${LETRAS[k]}</span><span>${esc(o)}</span></button>`).join('')}</div>
+      <button class="btn" id="conf" disabled>Confirmar resposta</button>
       <div class="aviso" id="st"></div></div>`, chave)) {
-    tela.querySelectorAll('.op').forEach(b => b.onclick = () => responder(b.dataset.l));
+    tela.querySelectorAll('.op').forEach(b => b.onclick = () => { if (resp[S.idx] || restante() <= 0) return; sel[S.idx] = b.dataset.l; marca(); });
+    $('#conf').onclick = () => sel[S.idx] && responder(sel[S.idx]);
   }
   marca();
-  const tick = () => { const ms = restante(); anel($('#anel'), ms / (p.tempo * 1000), ms / 1000); if (ms <= 0) { clearInterval(timer); marca(true); } };
+  const tick = () => { const ms = restante(); anel($('#anel'), ms / (p.tempo * 1000), ms / 1000); if (ms <= 0) { clearInterval(timer); if (sel[i] && !resp[i]) responder(sel[i], true); marca(true); } };
   tick(); timer = setInterval(tick, 250);
 }
 function marca(acabou) {
-  const i = S.idx, minha = resp[i], fechado = acabou || restante() <= 0;
-  tela.querySelectorAll('.op').forEach(b => { b.classList.toggle('sel', b.dataset.l === minha); b.classList.toggle('apaga', !!minha && b.dataset.l !== minha || (fechado && !minha)); b.disabled = !!minha || fechado; });
-  const st = $('#st'); if (st) st.textContent = minha ? `Resposta registrada: ${minha}. Aguarde a correção na tela.` : fechado ? 'O tempo desta questão terminou.' : 'Toque na alternativa para responder. Não é possível mudar depois.';
+  const i = S.idx, minha = resp[i], marcada = minha || sel[i], fechado = acabou || restante() <= 0;
+  tela.querySelectorAll('.op').forEach(b => { b.classList.toggle('sel', !minha && b.dataset.l === marcada); b.classList.toggle('fixa', !!minha && b.dataset.l === minha); b.classList.toggle('apaga', (!!minha && b.dataset.l !== minha) || (fechado && !marcada)); b.disabled = !!minha || fechado; });
+  const c = $('#conf'); if (c) { c.hidden = !!minha || fechado; c.disabled = !sel[i]; }
+  const st = $('#st'); if (st) st.textContent = minha ? `Resposta confirmada: ${minha}. Aguarde a correção na tela.` : fechado ? 'O tempo desta questão terminou.' : sel[i] ? `Você marcou ${sel[i]}. Pode trocar até confirmar.` : 'Toque numa alternativa. Você pode trocar até confirmar.';
 }
-async function responder(L) {
-  const i = S.idx; if (resp[i] || restante() <= 0) return;
+async function responder(L, auto) {
+  const i = S.idx; if (resp[i] || (!auto && restante() <= 0)) return;
   resp[i] = L; ls.set('resp', resp); marca();
   for (let t = 0; t < 5; t++) {
-    try { await updateDoc(pref, { ['a' + i]: L }); return; }
+    try { await updateDoc(pref, { ['a' + i]: L, u: serverTimestamp() }); return; }
     catch (e) {
       if (String(e.code).includes('not-found')) { try { await setDoc(pref, { t: serverTimestamp() }); } catch {} }
       else if (String(e.code).includes('permission')) return;
@@ -133,16 +149,19 @@ function resposta() {
       <div class="enun">${esc(p.texto)}</div>
       <div class="ops">${p.opcoes.map((o, k) => { const L = LETRAS[k]; return `<div class="op ${L === certa ? 'certa' : L === minha ? 'errada' : 'apaga'}"><span class="letra l${L}">${L}</span><span>${esc(o)}</span></div>`; }).join('')}</div>
       ${selo}
+      ${pontosHtml(S.gq?.[pid])}
       <div class="cartao just"><b>POR QUÊ</b>${esc(v.justificativa || '')}</div></div>`, chave)) {
     if (v.comemorar && !comemorado[S.rodada]) { comemorado[S.rodada] = 1; ls.set('comemorado', comemorado); setTimeout(() => comemorar(v.efeito, v.pct), 350); }
   }
 }
+function posicao() { const pl = S.pl || {}, meu = pl[pid] || 0, v = Object.values(pl); return { meu, pos: 1 + v.filter(x => x > meu).length, n: Math.max(v.length, 1) }; }
+function pontosHtml(g) { if (!S.pl) return ''; const { meu, pos, n } = posicao(); return `<div class="pts"><div><b>+${(g || 0).toLocaleString('pt-BR')}</b><span>NESTA QUESTÃO</span></div><div><b>${meu.toLocaleString('pt-BR')}</b><span>PONTOS</span></div><div><b>${pos}º</b><span>DE ${n}</span></div></div>`; }
 function final() {
   const g = S.gabarito || {}, n = Object.keys(g).length; let ok = 0; for (const k in g) if (resp[k] === LETRAS[g[k]]) ok++;
   const pct = n ? Math.round(ok / n * 100) : 0;
   render(`<div class="espera entra"><div class="sobre">Quiz encerrado</div><div class="placar">${ok}<span style="font-size:.4em;color:var(--cinza)"> de ${n}</span></div>
     <div class="titulo">${pct >= 85 ? 'Desempenho de aprovação' : pct >= 60 ? 'Bom caminho para a prova' : 'Bom ponto de partida'}</div>
-    <div class="lede">${pct >= 85 ? 'A prova PSM exige 85% de acerto, e você chegou lá neste quiz.' : 'A prova PSM exige 85% de acerto. Revise os temas das questões que errou e leia o Scrum Guide 2020 por inteiro.'}</div></div>`, 'fim');
+    <div class="lede">${pct >= 85 ? 'A prova PSM exige 85% de acerto, e você chegou lá neste quiz.' : 'A prova PSM exige 85% de acerto. Revise os temas das questões que errou e leia o Scrum Guide 2020 por inteiro.'}</div>${S.pl ? `<div style="width:100%;max-width:420px">${pontosHtml(S.gq?.[pid]).replace('NESTA QUESTÃO', 'NA ÚLTIMA')}</div>` : ''}</div>`, 'fim');
 }
 </script>
 </body>
