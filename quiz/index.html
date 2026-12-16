@@ -47,7 +47,7 @@ footer{text-align:center;font-size:11px;color:var(--cinza);letter-spacing:.12em;
 </main>
 <script type="module">
 import { db, LETRAS, esc, fundo, anel } from './fb.js';
-import { doc, onSnapshot, setDoc, updateDoc, serverTimestamp, collection, query, where, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { doc, onSnapshot, setDoc, updateDoc, serverTimestamp, collection, query, where, getDocFromServer, getDocs, limit } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { comemorar } from './fx.js';
 fundo('hex');
 const $ = s => document.querySelector(s), tela = $('#tela');
@@ -59,7 +59,10 @@ let sel = {}, entrou = ls.get('entrou', false), resp = ls.get('resp', {}), S = n
 const pref = doc(db, 'sessoes', sid || 'x', 'p', pid);
 if (!sid && (quizFixo || turmaFixa)) {
   render(espera('O quiz ainda não foi aberto', 'Mantenha esta página aberta. Assim que o professor abrir o quiz, você entra automaticamente.'), 'aguarda');
-  onSnapshot(query(collection(db, 'sessoes'), quizFixo ? where('quizId', '==', quizFixo) : where('turmaId', '==', turmaFixa), where('aberto', '==', true)), snap => {
+  // o link de um quiz também abre o quiz aberto da mesma turma (o link curto serve a todos os encontros)
+  let turmaAlvo = turmaFixa;
+  if (!turmaAlvo) { try { const ant = await getDocs(query(collection(db, 'sessoes'), where('quizId', '==', quizFixo), limit(1))); turmaAlvo = ant.docs[0]?.data().turmaId || null; } catch {} }
+  onSnapshot(query(collection(db, 'sessoes'), turmaAlvo ? where('turmaId', '==', turmaAlvo) : where('quizId', '==', quizFixo), where('aberto', '==', true)), snap => {
     if (snap.empty) return;
     const d = snap.docs.sort((a, b) => (b.data().criado?.toMillis?.() || 0) - (a.data().criado?.toMillis?.() || 0))[0];
     location.replace(location.pathname + '?s=' + d.id);
