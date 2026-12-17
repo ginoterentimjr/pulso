@@ -430,8 +430,8 @@ async function encerrar() {
   const sdF = (await getDocFromServer(doc(db, 'sessoes', V.s.sid))).data() || {}, plF = sdF.pl || {}, nmF = Object.fromEntries(pdocs.map(d => [d.id, d.data().nome || 'Participante']));
   const rank = Object.entries(plF).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => ({ n: nmF[k] || 'Participante', p: v }));
   const feitas = V.sess.status === 'resposta' ? V.sess.idx + 1 : Math.max(0, V.sess.idx), totalQ = V.q.questoes.length;
-  const Q = V.q.questoes.slice(0, Math.max(feitas, 0)), n = Q.length, porQ = Q.map((p, i) => { const ops = p.opcoes.map((_, k) => ps.filter(x => x['a' + i] === LETRAS[k]).length), resp = ops.reduce((a, b) => a + b, 0); return { tema: p.tema, texto: p.texto, opcoes: p.opcoes, correta: p.correta, melhoria: p.melhoria || '', ops, resp, acertos: ops[p.correta], pct: resp ? Math.round(ops[p.correta] / resp * 100) : 0 }; });
-  const notas = ps.map(x => Q.reduce((a, p, i) => a + (x['a' + i] === LETRAS[p.correta] ? 1 : 0), 0)), resps = ps.map(x => Q.reduce((a, p, i) => a + (x['a' + i] ? 1 : 0), 0));
+  const Q = V.q.questoes.slice(0, Math.max(feitas, 0)), n = Q.length, porQ = Q.map((p, i) => { const ops = p.opcoes.map((_, k) => ps.filter(x => (x['a' + i] || x['s' + i]) === LETRAS[k]).length), resp = ops.reduce((a, b) => a + b, 0); return { tema: p.tema, texto: p.texto, opcoes: p.opcoes, correta: p.correta, melhoria: p.melhoria || '', ops, resp, acertos: ops[p.correta], pct: resp ? Math.round(ops[p.correta] / resp * 100) : 0 }; });
+  const notas = ps.map(x => Q.reduce((a, p, i) => a + ((x['a' + i] || x['s' + i]) === LETRAS[p.correta] ? 1 : 0), 0)), resps = ps.map(x => Q.reduce((a, p, i) => a + ((x['a' + i] || x['s' + i]) ? 1 : 0), 0));
   const ativos = ps.filter((x, k) => resps[k] > 0), hist = [...Array(n + 1)].map((_, k) => notas.filter((v, j) => resps[j] > 0 && v === k).length);
   const media = porQ.reduce((a, q) => a + q.pct, 0) / (n || 1);
   const aprov = notas.filter((v, k) => resps[k] > 0 && v / n >= 0.85).length;
