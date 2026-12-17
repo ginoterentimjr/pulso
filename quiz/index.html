@@ -49,6 +49,11 @@ footer{text-align:center;font-size:11px;color:var(--cinza);letter-spacing:.12em;
 import { db, LETRAS, esc, fundo, anel } from './fb.js';
 import { doc, onSnapshot, setDoc, updateDoc, serverTimestamp, collection, query, where, getDocFromServer, getDocs, limit } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { comemorar } from './fx.js';
+// relógio comum: alinha o relógio deste aparelho ao do servidor (cabeçalho Date)
+let OFF = 0; const agora = () => Date.now() + OFF;
+const sinc = async () => { try { const t0 = Date.now(); const r = await fetch(location.pathname + '?sync=' + t0, { method: 'HEAD', cache: 'no-store' }); const t1 = Date.now(); const d = Date.parse(r.headers.get('date')); if (d) OFF = d + 500 - (t0 + t1) / 2; } catch {} };
+await sinc(); setInterval(sinc, 60000);
+
 fundo('hex');
 const $ = s => document.querySelector(s), tela = $('#tela');
 const QS = new URLSearchParams(location.search), sid = QS.get('s'), quizFixo = QS.get('q'), turmaFixa = QS.get('t');
@@ -110,7 +115,7 @@ async function entrar() {
   }
   b.disabled = false; b.textContent = 'Tentar de novo';
 }
-function restante() { const p = S.pergunta, total = p.tempo * 1000; if (S.encerrada) return 0; const fim = (S.inicio || Date.now()) + total; return Math.max(0, Math.min(total, fim - (S.pausadoEm || Date.now()))); }
+function restante() { const p = S.pergunta, total = p.tempo * 1000; if (S.encerrada) return 0; const fim = (S.inicio || agora()) + total; return Math.max(0, Math.min(total, fim - (S.pausadoEm || agora()))); }
 function pergunta() {
   const p = S.pergunta, i = S.idx, minha = resp[i], chave = 'q' + S.rodada;
   if (render(`<div class="entra" style="display:grid;gap:18px">
