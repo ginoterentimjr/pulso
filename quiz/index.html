@@ -71,7 +71,7 @@ if (!sid && (quizFixo || turmaFixa)) {
 else if (!sid) render('<div class="espera"><div class="titulo">Endereço incompleto</div><div class="lede">Use o link ou o QR code que aparece na tela da aula.</div></div>', 'erro');
 else {
   const sref = doc(db, 'sessoes', sid); let assinatura = '';
-  const aplica = snap => { const d = snap.exists() ? snap.data() : null, k = d ? [d.status, d.rodada, d.aberto, d.encerrada, !!d.revelado].join('|') : 'x'; const igual = k === assinatura && S; S = d; if (igual) return; assinatura = k; desenha(); };
+  const aplica = snap => { const d = snap.exists() ? snap.data() : null, k = d ? [d.status, d.rodada, d.aberto, d.encerrada, !!d.revelado, d.pausadoEm || 0, d.inicio || 0].join('|') : 'x'; const igual = k === assinatura && S; S = d; if (igual) return; assinatura = k; desenha(); };
   onSnapshot(sref, aplica, e => render(`<div class="espera"><div class="titulo">Sem conexão</div><div class="lede">Verifique a internet. A página volta sozinha.</div></div>`, 'erro'));
   const confere = () => getDocFromServer(sref).then(aplica).catch(() => {});
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && confere());
@@ -110,7 +110,7 @@ async function entrar() {
   }
   b.disabled = false; b.textContent = 'Tentar de novo';
 }
-function restante() { const p = S.pergunta, total = p.tempo * 1000; if (S.encerrada) return 0; const fim = (S.inicio || Date.now()) + total; return Math.max(0, Math.min(total, fim - Date.now())); }
+function restante() { const p = S.pergunta, total = p.tempo * 1000; if (S.encerrada) return 0; const fim = (S.inicio || Date.now()) + total; return Math.max(0, Math.min(total, fim - (S.pausadoEm || Date.now()))); }
 function pergunta() {
   const p = S.pergunta, i = S.idx, minha = resp[i], chave = 'q' + S.rodada;
   if (render(`<div class="entra" style="display:grid;gap:18px">
@@ -119,8 +119,8 @@ function pergunta() {
       <div class="ops" id="ops">${p.opcoes.map((o, k) => `<button class="op" data-l="${LETRAS[k]}"><span class="letra l${LETRAS[k]}">${LETRAS[k]}</span><span>${esc(o)}</span></button>`).join('')}</div>
       <button class="btn" id="conf" disabled>Confirmar resposta</button>
       <div class="aviso" id="st"></div></div>`, chave)) {
-    tela.querySelectorAll('.op').forEach(b => b.onclick = () => { if (resp[S.idx] || restante() <= 0) return; sel[S.idx] = b.dataset.l; marca(); });
-    $('#conf').onclick = () => sel[S.idx] && responder(sel[S.idx]);
+    tela.querySelectorAll('.op').forEach(b => b.onclick = () => { if (resp[S.idx] || restante() <= 0 || S.pausadoEm) return; sel[S.idx] = b.dataset.l; marca(); });
+    $('#conf').onclick = () => sel[S.idx] && !S.pausadoEm && responder(sel[S.idx]);
   }
   marca();
   const tick = () => { const ms = restante(); anel($('#anel'), ms / (p.tempo * 1000), ms / 1000); if (ms <= 0) { clearInterval(timer); if (sel[i] && !resp[i]) responder(sel[i], true); marca(true); } };
@@ -128,12 +128,12 @@ function pergunta() {
 }
 function marca(acabou) {
   const i = S.idx, minha = resp[i], marcada = minha || sel[i], fechado = acabou || restante() <= 0;
-  tela.querySelectorAll('.op').forEach(b => { b.classList.toggle('sel', !minha && b.dataset.l === marcada); b.classList.toggle('fixa', !!minha && b.dataset.l === minha); b.classList.toggle('apaga', (!!minha && b.dataset.l !== minha) || (fechado && !marcada)); b.disabled = !!minha || fechado; });
-  const c = $('#conf'); if (c) { c.hidden = !!minha || fechado; c.disabled = !sel[i]; }
-  const st = $('#st'); if (st) st.textContent = minha ? `Resposta confirmada: ${minha}. Aguarde a correção na tela.` : fechado ? 'O tempo desta questão terminou.' : sel[i] ? `Você marcou ${sel[i]}. Pode trocar até confirmar.` : 'Toque numa alternativa. Você pode trocar até confirmar.';
+  tela.querySelectorAll('.op').forEach(b => { b.classList.toggle('sel', !minha && b.dataset.l === marcada); b.classList.toggle('fixa', !!minha && b.dataset.l === minha); b.classList.toggle('apaga', (!!minha && b.dataset.l !== minha) || (fechado && !marcada)); b.disabled = !!minha || fechado || !!S.pausadoEm; });
+  const c = $('#conf'); if (c) { c.hidden = !!minha || fechado; c.disabled = !sel[i] || !!S.pausadoEm; }
+  const st = $('#st'); if (st) st.textContent = minha ? `Resposta confirmada: ${minha}. Aguarde a correção na tela.` : S.pausadoEm ? 'Tempo pausado pelo professor. A questão continua em seguida.' : fechado ? 'O tempo desta questão terminou.' : sel[i] ? `Você marcou ${sel[i]}. Pode trocar até confirmar.` : 'Toque numa alternativa. Você pode trocar até confirmar.';
 }
 async function responder(L, auto) {
-  const i = S.idx; if (resp[i] || (!auto && restante() <= 0)) return;
+  const i = S.idx; if (resp[i] || (!auto && (restante() <= 0 || S.pausadoEm))) return;
   resp[i] = L; ls.set('resp', resp); marca();
   for (let t = 0; t < 5; t++) {
     try { await updateDoc(pref, { ['a' + i]: L, u: serverTimestamp() }); return; }
