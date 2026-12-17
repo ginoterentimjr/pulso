@@ -162,7 +162,7 @@ main{min-height:100vh;padding:26px 44px 40px;max-width:1500px;margin:0 auto}
 import { db, LETRAS, esc, fundo, anel } from './fb.js';
 import { app } from './fb.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { collection, doc, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, deleteDoc, addDoc, query, where, orderBy, getCountFromServer, serverTimestamp, deleteField, Timestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { collection, doc, getDoc, getDocFromServer, getDocs, setDoc, updateDoc, deleteDoc, addDoc, query, where, orderBy, getCountFromServer, serverTimestamp, deleteField } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { comemorar, sortear } from './fx.js';
 // relógio comum: alinha o relógio deste aparelho ao do servidor (cabeçalho Date)
 let OFF = 0; const agora = () => Date.now() + OFF;
@@ -340,9 +340,9 @@ async function abrirPergunta(i) {
   pararPoll();
   const p = V.q.questoes[i], tempo = p.tempo || V.q.tempo || 45;
   const pergunta = { texto: p.texto, opcoes: p.opcoes, tempo, tema: p.tema || '' };
-  const sess = { status: 'pergunta', idx: i, rodada: i + '-' + Date.now().toString(36), pergunta, inicio: agora(), inicioSrv: serverTimestamp(), encerrada: false, revelado: deleteField(), gq: {}, pausadoEm: deleteField() };
+  const sess = { status: 'pergunta', idx: i, rodada: i + '-' + Date.now().toString(36), pergunta, inicio: agora(), inicioSrv: serverTimestamp(), encerrada: false, revelado: deleteField(), gq: {}, pausadoEm: deleteField(), pausas: [] };
   await updateDoc(doc(db, 'sessoes', V.s.sid), sess);
-  V.sess = { ...V.sess, ...sess, revelado: null, gq: {}, pausadoEm: null }; telaPergunta();
+  V.sess = { ...V.sess, ...sess, revelado: null, gq: {}, pausadoEm: null, pausas: [] }; telaPergunta();
 }
 function telaPergunta() {
   pararPoll();
@@ -362,10 +362,8 @@ function telaPergunta() {
     try {
       if (!V.sess.pausadoEm) { const t = agora(); await updateDoc(doc(db, 'sessoes', V.s.sid), { pausadoEm: t }); V.sess.pausadoEm = t; }
       else {
-        const delta = agora() - V.sess.pausadoEm, ni = V.sess.inicio + delta;
-        const sd = (await getDocFromServer(doc(db, 'sessoes', V.s.sid))).data() || {}, srv = sd.inicioSrv?.toMillis?.();
-        const upd = { inicio: ni, pausadoEm: deleteField() }; if (srv) upd.inicioSrv = Timestamp.fromMillis(srv + delta);
-        await updateDoc(doc(db, 'sessoes', V.s.sid), upd); V.sess.inicio = ni; V.sess.pausadoEm = null;
+        const fim = agora(), delta = fim - V.sess.pausadoEm, ni = V.sess.inicio + delta, pausas = [...(V.sess.pausas || []), { de: V.sess.pausadoEm, ate: fim }];
+        await updateDoc(doc(db, 'sessoes', V.s.sid), { inicio: ni, pausadoEm: deleteField(), pausas }); V.sess.inicio = ni; V.sess.pausadoEm = null; V.sess.pausas = pausas;
       }
     } finally { b.disabled = false; rotPausa(); }
   };
@@ -387,7 +385,7 @@ async function revelar() {
   const ops = p.opcoes.map((_, k) => docs.filter(d => efe(d.data()) === LETRAS[k]).length), resp = ops.reduce((a, b) => a + b, 0), acertos = ops[p.correta] || 0;
   const pl = { ...(sd.pl || {}) }, gq = {}, nm = {};
   for (const d of docs) { const x = d.data(); nm[d.id] = x.nome || 'Participante'; if (!(d.id in pl)) pl[d.id] = 0;
-    if (efe(x) === LETRAS[p.correta]) { const dt = Math.max(0, (quando(x)?.toMillis?.() || t0 + T) - t0); if (!t0 || dt <= T + 4000) { const g = Math.round(1000 - 500 * Math.min(1, dt / T)); gq[d.id] = g; pl[d.id] += g; } } }
+    if (efe(x) === LETRAS[p.correta]) { const tq = quando(x)?.toMillis?.() || t0 + T, pz = (sd.pausas || []).reduce((a, z) => a + Math.max(0, Math.min(z.ate, tq) - Math.max(z.de, t0)), 0), dt = Math.max(0, tq - t0 - pz); if (!t0 || dt <= T + 4000) { const g = Math.round(1000 - 500 * Math.min(1, dt / T)); gq[d.id] = g; pl[d.id] += g; } } }
   const top = Object.entries(pl).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => ({ n: nm[k] || 'Participante', p: v, g: gq[k] || 0 }));
   const pct = resp ? Math.round(acertos / resp * 100) : 0, comem = resp > 0 && acertos / resp > 0.5, efeito = comem ? sortear() : -1;
   const revelado = { correta: p.correta, justificativa: p.justificativa || '', dist: ops, respondentes: resp, acertos, pct, comemorar: comem, efeito, top };
