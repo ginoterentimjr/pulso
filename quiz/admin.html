@@ -32,6 +32,7 @@ main{min-height:100vh;padding:26px 44px 40px;max-width:1500px;margin:0 auto}
 /* ao vivo */
 .palco{min-height:calc(100vh - 120px);display:flex;flex-direction:column;gap:22px}
 .cab{display:flex;justify-content:space-between;align-items:center;gap:20px}
+.cab-dir{display:flex;align-items:center;gap:18px}.miniqr{display:flex;align-items:center;gap:10px;background:var(--creme);border-radius:14px;padding:8px 12px}.miniqr-img{width:64px;height:64px}.miniqr-img svg{width:100%;height:100%;display:block}.miniqr-txt span{display:block;font-size:10px;font-weight:600;letter-spacing:.14em;color:#8D8377}.miniqr-txt b{display:block;font-size:15px;color:var(--laranja);max-width:230px;line-height:1.2;word-break:break-all}
 .lobby{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;flex:1}
 .qr{background:#fff;border-radius:28px;padding:22px;display:grid;place-items:center;box-shadow:0 30px 80px rgba(0,0,0,.4)}
 .qr img{width:min(36vw,420px);height:auto;image-rendering:pixelated}
@@ -283,6 +284,10 @@ async function contarOpcoes(i) {
   const n = V.q.questoes[i].opcoes.length, r = await Promise.all([...Array(n)].map((_, k) => getCountFromServer(query(collection(db, 'sessoes', V.s.sid, 'p'), where('a' + i, '==', LETRAS[k]))).then(x => x.data().count).catch(() => null)));
   return r;
 }
+function miniQR() {
+  try { const qr = qrcode(0, 'M'); qr.addData(linkSess()); qr.make(); const svg = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true }).replace(/fill="black"/g, 'fill="#1B1512"'); const curto = linkSess().replace(/^https?:\/\//, '');
+    return `<div class="miniqr"><div class="miniqr-img">${svg}</div><div class="miniqr-txt"><span>ENTRE PELO QR CODE OU</span><b>${esc(curto)}</b></div></div>`; } catch { return ''; }
+}
 function cab(dir = '') {
   return `<div class="cab"><div class="marca"><img src="../logo-gt-mark.png" alt=""><div><b>GINO TERENTIM</b><span>${esc(V.q.titulo).toUpperCase()}</span></div></div>${dir}</div>`;
 }
@@ -342,7 +347,7 @@ async function abrirPergunta(i) {
 function telaPergunta() {
   pararPoll();
   const i = V.sess.idx, p = V.q.questoes[i], P = V.sess.pergunta;
-  APP.innerHTML = `<div class="palco entra">${cab(`<span class="chip" style="font-size:16px">Questão ${i + 1} de ${V.q.questoes.length}</span>`)}
+  APP.innerHTML = `<div class="palco entra">${cab(`<div class="cab-dir">${miniQR()}<span class="chip" style="font-size:16px">Questão ${i + 1} de ${V.q.questoes.length}</span></div>`)}
   <div class="perg"><div><span class="chip">${esc(P.tema)}</span><div class="enun" style="margin-top:16px">${esc(P.texto)}</div>
     <div class="alts">${P.opcoes.map((o, k) => `<div class="alt"><span class="letra l${LETRAS[k]}">${LETRAS[k]}</span><span>${esc(o)}</span></div>`).join('')}</div></div>
     <div class="lado"><div class="anel" id="anel" style="--s:210px"></div>
@@ -378,21 +383,22 @@ async function revelar() {
   if ($('#ver')) { $('#ver').disabled = true; $('#ver').textContent = 'Apurando…'; }
   const sd = (await getDocFromServer(doc(db, 'sessoes', V.s.sid))).data() || {}, t0 = sd.inicioSrv?.toMillis?.() || 0, T = (sd.pergunta?.tempo || 30) * 1000;
   const docs = (await getDocs(collection(db, 'sessoes', V.s.sid, 'p'))).docs;
-  const ops = p.opcoes.map((_, k) => docs.filter(d => d.data()['a' + i] === LETRAS[k]).length), resp = ops.reduce((a, b) => a + b, 0), acertos = ops[p.correta] || 0;
+  const efe = x => x['a' + i] || x['s' + i] || null, quando = x => (x['a' + i] ? x.u : x.v);
+  const ops = p.opcoes.map((_, k) => docs.filter(d => efe(d.data()) === LETRAS[k]).length), resp = ops.reduce((a, b) => a + b, 0), acertos = ops[p.correta] || 0;
   const pl = { ...(sd.pl || {}) }, gq = {}, nm = {};
   for (const d of docs) { const x = d.data(); nm[d.id] = x.nome || 'Participante'; if (!(d.id in pl)) pl[d.id] = 0;
-    if (x['a' + i] === LETRAS[p.correta]) { const dt = Math.max(0, (x.u?.toMillis?.() || t0 + T) - t0); if (!t0 || dt <= T + 4000) { const g = Math.round(1000 - 500 * Math.min(1, dt / T)); gq[d.id] = g; pl[d.id] += g; } } }
+    if (efe(x) === LETRAS[p.correta]) { const dt = Math.max(0, (quando(x)?.toMillis?.() || t0 + T) - t0); if (!t0 || dt <= T + 4000) { const g = Math.round(1000 - 500 * Math.min(1, dt / T)); gq[d.id] = g; pl[d.id] += g; } } }
   const top = Object.entries(pl).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => ({ n: nm[k] || 'Participante', p: v, g: gq[k] || 0 }));
   const pct = resp ? Math.round(acertos / resp * 100) : 0, comem = resp > 0 && acertos / resp > 0.5, efeito = comem ? sortear() : -1;
   const revelado = { correta: p.correta, justificativa: p.justificativa || '', dist: ops, respondentes: resp, acertos, pct, comemorar: comem, efeito, top };
-  await updateDoc(doc(db, 'sessoes', V.s.sid), { status: 'resposta', encerrada: true, revelado, pl, gq, ['gabarito.' + i]: p.correta });
+  await updateDoc(doc(db, 'sessoes', V.s.sid), { status: 'resposta', encerrada: true, revelado, pl, gq, ['gabarito.' + i]: p.correta, ['stats.' + i]: { pct, resp, acertos } });
   V.sess.status = 'resposta'; V.sess.revelado = revelado; V.s.res[i] = { ops, resp, acertos, pct, logados: V.logados || 0 }; salvaS();
   telaResposta(revelado, true);
 }
 function telaResposta(v, celebrar) {
   pararPoll();
   const i = V.sess.idx, P = V.sess.pergunta, ult = i >= V.q.questoes.length - 1, max = Math.max(1, ...v.dist);
-  APP.innerHTML = `<div class="palco entra">${cab(`<span class="chip" style="font-size:16px">Questão ${i + 1} de ${V.q.questoes.length}</span>`)}
+  APP.innerHTML = `<div class="palco entra">${cab(`<div class="cab-dir">${miniQR()}<span class="chip" style="font-size:16px">Questão ${i + 1} de ${V.q.questoes.length}</span></div>`)}
   <div class="perg"><div><span class="chip">${esc(P.tema)}</span><div class="enun" style="margin-top:16px;font-size:clamp(24px,2.2vw,36px)">${esc(P.texto)}</div>
     <div class="alts">${P.opcoes.map((o, k) => `<div class="alt ${k === v.correta ? 'certa' : 'apaga'}"><i class="barra-v" data-w="${v.respondentes ? v.dist[k] / v.respondentes * 100 : 0}"></i><span class="letra l${LETRAS[k]}">${k === v.correta ? '✓' : LETRAS[k]}</span><span>${esc(o)}</span><span class="n">${v.dist[k]} · ${v.respondentes ? Math.round(v.dist[k] / v.respondentes * 100) : 0}%</span></div>`).join('')}</div>
     <div class="just"><b>JUSTIFICATIVA</b>${esc(v.justificativa)}</div></div>

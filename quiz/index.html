@@ -34,6 +34,10 @@ header{display:flex;justify-content:space-between;align-items:center;margin-bott
 .pulso{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(229,102,44,.8),rgba(229,102,44,.1) 70%);animation:pulsa 1.8s ease-in-out infinite}
 .placar{font-size:72px;font-weight:700;color:var(--laranja);line-height:1}
 footer{text-align:center;font-size:11px;color:var(--cinza);letter-spacing:.12em;margin-top:18px}
+.res{display:grid;gap:8px;padding:16px 18px;border-left:5px solid transparent}.res.rok{border-left-color:#3E8E5A}.res.rno{border-left-color:#C0453B}
+.res-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.res .selo{font-size:14px;padding:6px 12px}
+.res-enun{font-size:15px;line-height:1.45}.res-lin{font-size:14px;color:#E8DFD4}.res-lin b{color:var(--creme)}
+.res-just{font-size:13.5px;line-height:1.5;color:#CFC5B8}.res-just b{color:var(--ouro);font-size:11px;letter-spacing:.18em;margin-right:6px}
 </style>
 </head>
 <body>
@@ -60,7 +64,7 @@ const QS = new URLSearchParams(location.search), sid = QS.get('s'), quizFixo = Q
 const LS = k => 'quiz.' + k + '.' + sid;
 const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(LS(k))) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(LS(k), JSON.stringify(v)); } catch {} } };
 let pid = ls.get('pid'); if (!pid) { pid = [...crypto.getRandomValues(new Uint8Array(15))].map(b => b.toString(36).padStart(2, '0')).join('').slice(0, 24); ls.set('pid', pid); }
-let sel = {}, entrou = ls.get('entrou', false), resp = ls.get('resp', {}), S = null, timer = 0, comemorado = ls.get('comemorado', {}), ultimaTela = '';
+let sel = ls.get('sel', {}), hist = ls.get('hist', {}), entrou = ls.get('entrou', false), resp = ls.get('resp', {}), S = null, timer = 0, comemorado = ls.get('comemorado', {}), ultimaTela = '';
 const pref = doc(db, 'sessoes', sid || 'x', 'p', pid);
 if (!sid && (quizFixo || turmaFixa)) {
   render(espera('O quiz ainda não foi aberto', 'Mantenha esta página aberta. Assim que o professor abrir o quiz, você entra automaticamente.'), 'aguarda');
@@ -107,7 +111,7 @@ function desenha() {
 }
 async function entrar() {
   const b = $('#entrar'); b.disabled = true; b.textContent = 'Entrando…';
-  const nome = $('#nome').value.trim().slice(0, 20);
+  const nome = $('#nome').value.trim().slice(0, 20); ls.set('nome', nome);
   if (!nome) { $('#nome').focus(); $('#nome').placeholder = 'Escreva um apelido para entrar'; b.disabled = false; b.textContent = 'Entrar no quiz'; return; }
   for (let t = 0; t < 4; t++) {
     try { await setDoc(pref, { nome, t: serverTimestamp() }); entrou = true; ls.set('entrou', true); ultimaTela = ''; return desenha(); }
@@ -118,13 +122,14 @@ async function entrar() {
 function restante() { const p = S.pergunta, total = p.tempo * 1000; if (S.encerrada) return 0; const fim = (S.inicio || agora()) + total; return Math.max(0, Math.min(total, fim - (S.pausadoEm || agora()))); }
 function pergunta() {
   const p = S.pergunta, i = S.idx, minha = resp[i], chave = 'q' + S.rodada;
+  if (!hist[i] || hist[i].texto !== p.texto) { hist[i] = { texto: p.texto, opcoes: p.opcoes, tema: p.tema || '' }; ls.set('hist', hist); }
   if (render(`<div class="entra" style="display:grid;gap:18px">
       <div class="topo"><span class="chip">${esc(p.tema || 'Questão ' + (i + 1))}</span><div class="anel" id="anel" style="--s:84px"></div></div>
       <div class="enun">${esc(p.texto)}</div>
       <div class="ops" id="ops">${p.opcoes.map((o, k) => `<button class="op" data-l="${LETRAS[k]}"><span class="letra l${LETRAS[k]}">${LETRAS[k]}</span><span>${esc(o)}</span></button>`).join('')}</div>
       <button class="btn" id="conf" disabled>Confirmar resposta</button>
       <div class="aviso" id="st"></div></div>`, chave)) {
-    tela.querySelectorAll('.op').forEach(b => b.onclick = () => { if (resp[S.idx] || restante() <= 0 || S.pausadoEm) return; sel[S.idx] = b.dataset.l; marca(); });
+    tela.querySelectorAll('.op').forEach(b => b.onclick = () => { if (resp[S.idx] || restante() <= 0 || S.pausadoEm) return; sel[S.idx] = b.dataset.l; marcar(S.idx, b.dataset.l); marca(); });
     $('#conf').onclick = () => sel[S.idx] && !S.pausadoEm && responder(sel[S.idx]);
   }
   marca();
@@ -135,7 +140,14 @@ function marca(acabou) {
   const i = S.idx, minha = resp[i], marcada = minha || sel[i], fechado = acabou || restante() <= 0;
   tela.querySelectorAll('.op').forEach(b => { b.classList.toggle('sel', !minha && b.dataset.l === marcada); b.classList.toggle('fixa', !!minha && b.dataset.l === minha); b.classList.toggle('apaga', (!!minha && b.dataset.l !== minha) || (fechado && !marcada)); b.disabled = !!minha || fechado || !!S.pausadoEm; });
   const c = $('#conf'); if (c) { c.hidden = !!minha || fechado; c.disabled = !sel[i] || !!S.pausadoEm; }
-  const st = $('#st'); if (st) st.textContent = minha ? `Resposta confirmada: ${minha}. Aguarde a correção na tela.` : S.pausadoEm ? 'Tempo pausado pelo professor. A questão continua em seguida.' : fechado ? 'O tempo desta questão terminou.' : sel[i] ? `Você marcou ${sel[i]}. Pode trocar até confirmar.` : 'Toque numa alternativa. Você pode trocar até confirmar.';
+  const st = $('#st'); if (st) st.textContent = minha ? `Resposta confirmada: ${minha}. Aguarde a correção na tela.` : S.pausadoEm ? 'Tempo pausado pelo professor. A questão continua em seguida.' : fechado ? 'O tempo desta questão terminou.' : sel[i] ? `Você marcou ${sel[i]}: ela já vale. Pode trocar até o fim do tempo ou confirmar agora.` : 'Toque numa alternativa. A marcada vale ao fim do tempo, mesmo sem confirmar.';
+}
+async function marcar(i, L) {
+  ls.set('sel', sel);
+  for (let t = 0; t < 4; t++) {
+    try { await updateDoc(pref, { ['s' + i]: L, v: serverTimestamp() }); return; }
+    catch (e) { if (String(e.code).includes('permission') || sel[i] !== L) return; await new Promise(r => setTimeout(r, 500 * (t + 1))); }
+  }
 }
 async function responder(L, auto) {
   const i = S.idx; if (resp[i] || (!auto && (restante() <= 0 || S.pausadoEm))) return;
@@ -150,7 +162,8 @@ async function responder(L, auto) {
   }
 }
 function resposta() {
-  const p = S.pergunta, v = S.revelado || {}, i = S.idx, minha = resp[i], certa = LETRAS[v.correta], chave = 'r' + S.rodada;
+  const p = S.pergunta, v = S.revelado || {}, i = S.idx, minha = resp[i] || sel[i], certa = LETRAS[v.correta], chave = 'r' + S.rodada;
+  if (hist[i] && hist[i].just !== (v.justificativa || '')) { hist[i].just = v.justificativa || ''; ls.set('hist', hist); }
   const selo = !minha ? '<span class="selo neu">Sem resposta nesta questão</span>' : minha === certa ? '<span class="selo ok">✓ Você acertou</span>' : `<span class="selo no">Resposta certa: ${certa}</span>`;
   if (render(`<div class="entra" style="display:grid;gap:16px">
       <div class="topo"><span class="chip">${esc(p.tema || '')}</span><span class="chip">${v.pct ?? 0}% da turma acertou</span></div>
@@ -165,11 +178,40 @@ function resposta() {
 function posicao() { const pl = S.pl || {}, meu = pl[pid] || 0, v = Object.values(pl); return { meu, pos: 1 + v.filter(x => x > meu).length, n: Math.max(v.length, 1) }; }
 function pontosHtml(g) { if (!S.pl) return ''; const { meu, pos, n } = posicao(); return `<div class="pts"><div><b>+${(g || 0).toLocaleString('pt-BR')}</b><span>NESTA QUESTÃO</span></div><div><b>${meu.toLocaleString('pt-BR')}</b><span>PONTOS</span></div><div><b>${pos}º</b><span>DE ${n}</span></div></div>`; }
 function final() {
-  const g = S.gabarito || {}, n = Object.keys(g).length; let ok = 0; for (const k in g) if (resp[k] === LETRAS[g[k]]) ok++;
+  const g = S.gabarito || {}, st = S.stats || {}, idx = Object.keys(g).map(Number).sort((x, y) => x - y), n = idx.length;
+  const ef = k => resp[k] || sel[k] || '';
+  let ok = 0; for (const k of idx) if (ef(k) === LETRAS[g[k]]) ok++;
   const pct = n ? Math.round(ok / n * 100) : 0;
-  render(`<div class="espera entra"><div class="sobre">Quiz encerrado</div><div class="placar">${ok}<span style="font-size:.4em;color:var(--cinza)"> de ${n}</span></div>
+  const linhas = idx.map(k => { const h = hist[k] || {}, certa = LETRAS[g[k]], m = ef(k), acertou = m === certa, tp = st[k]?.pct;
+    return `<div class="cartao res ${acertou ? 'rok' : 'rno'}"><div class="res-top"><span class="chip">Questão ${k + 1}${h.tema ? ' · ' + esc(h.tema) : ''}</span><span class="selo ${acertou ? 'ok' : m ? 'no' : 'neu'}">${acertou ? '✓ Acertou' : m ? 'Errou' : 'Sem resposta'}</span></div>
+      ${h.texto ? `<div class="res-enun">${esc(h.texto)}</div>` : ''}
+      <div class="res-lin"><span>Sua resposta: <b>${m ? m + (h.opcoes ? ' · ' + esc(h.opcoes[LETRAS.indexOf(m)] || '') : '') : 'nenhuma'}</b></span></div>
+      ${acertou ? '' : `<div class="res-lin"><span>Resposta certa: <b>${certa}${h.opcoes ? ' · ' + esc(h.opcoes[g[k]] || '') : ''}</b></span></div>`}
+      ${tp != null ? `<div class="res-lin"><span>${tp}% da turma acertou</span></div>` : ''}
+      ${h.just ? `<div class="res-just"><b>POR QUÊ</b> ${esc(h.just)}</div>` : ''}</div>`; }).join('');
+  if (render(`<div class="entra" style="display:grid;gap:16px">
+    <div class="espera" style="padding-bottom:0"><div class="sobre">Quiz encerrado</div><div class="placar">${ok}<span style="font-size:.4em;color:var(--cinza)"> de ${n}</span></div>
     <div class="titulo">${pct >= 85 ? 'Desempenho de aprovação' : pct >= 60 ? 'Bom caminho para a prova' : 'Bom ponto de partida'}</div>
-    <div class="lede">${pct >= 85 ? 'A prova PSM exige 85% de acerto, e você chegou lá neste quiz.' : 'A prova PSM exige 85% de acerto. Revise os temas das questões que errou e leia o Scrum Guide 2020 por inteiro.'}</div>${S.pl ? `<div style="width:100%;max-width:420px">${pontosHtml(S.gq?.[pid]).replace('NESTA QUESTÃO', 'NA ÚLTIMA')}</div>` : ''}</div>`, 'fim');
+    <div class="lede">${pct >= 85 ? 'A prova PSM exige 85% de acerto, e você chegou lá neste quiz.' : 'A prova PSM exige 85% de acerto. Revise os temas das questões que errou e leia o Scrum Guide 2020 por inteiro.'}</div>${S.pl ? `<div style="width:100%;max-width:420px">${pontosHtml(S.gq?.[pid]).replace('NESTA QUESTÃO', 'NA ÚLTIMA')}</div>` : ''}
+    <button class="btn" id="pdf">Baixar meu resultado em PDF</button></div>
+    <div class="sobre" style="margin-top:6px">SEU GABARITO, QUESTÃO A QUESTÃO</div>${linhas}</div>`, 'fim')) $('#pdf').onclick = () => baixarPDF(idx, ok, pct);
+}
+function baixarPDF(idx, ok, pct) {
+  const g = S.gabarito || {}, st = S.stats || {}, ef = k => resp[k] || sel[k] || '', { meu, pos, n } = S.pl ? posicao() : { meu: 0, pos: 0, n: 0 };
+  const medias = idx.map(k => st[k]?.pct).filter(x => x != null), media = medias.length ? Math.round(medias.reduce((a, b) => a + b, 0) / medias.length) : null;
+  const linhas = idx.map(k => { const h = hist[k] || {}, certa = LETRAS[g[k]], m = ef(k), a = m === certa;
+    return `<tr class="${a ? 'ok' : 'no'}"><td class="n">${k + 1}</td><td><div class="t">${esc(h.tema || '')}</div>${esc(h.texto || '')}${h.just ? `<div class="j"><b>Por quê:</b> ${esc(h.just)}</div>` : ''}</td><td class="c">${m || '·'}</td><td class="c"><b>${certa}</b></td><td class="c">${a ? '✓' : '✗'}</td><td class="c">${st[k]?.pct != null ? st[k].pct + '%' : ''}</td></tr>`; }).join('');
+  const nome = ls.get('nome', '') || '';
+  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Resultado · ${esc(S.titulo || 'Quiz')}</title>
+<style>@page{size:A4;margin:16mm}body{font-family:Poppins,Arial,sans-serif;color:#2A211C;font-size:11pt}h1{font-size:20pt;margin:0 0 2px}h1 em{color:#E5662C;font-style:normal}.sub{color:#8D8377;font-size:10pt;letter-spacing:.12em;text-transform:uppercase}
+.kpis{display:flex;gap:10px;margin:14px 0}.kpi{flex:1;border:1px solid #E2D9CD;border-radius:10px;padding:10px 12px}.kpi b{display:block;font-size:20pt;color:#E5662C}.kpi span{font-size:9pt;color:#8D8377;letter-spacing:.1em;text-transform:uppercase}
+table{width:100%;border-collapse:collapse}th{font-size:8.5pt;letter-spacing:.1em;color:#8D8377;text-align:left;border-bottom:2px solid #2A211C;padding:6px}td{border-bottom:1px solid #E2D9CD;padding:7px 6px;vertical-align:top;font-size:10pt}td.c,td.n{text-align:center;width:52px}tr.ok td.c:nth-child(5){color:#3E8A4F;font-weight:700}tr.no td.c:nth-child(5){color:#C0392B;font-weight:700}.t{font-size:8.5pt;font-weight:700;color:#B04A1C;letter-spacing:.08em;text-transform:uppercase}.j{color:#5A5045;font-size:9pt;margin-top:4px}
+.rod{margin-top:14px;font-size:8.5pt;color:#8D8377}</style></head><body>
+<div class="sub">Gino Terentim · Rethinking Learning</div><h1>${esc(S.titulo || 'Quiz')} · <em>seu resultado</em></h1><div class="sub">${esc(S.turma || '')}${nome ? ' · ' + esc(nome) : ''} · ${new Date().toLocaleDateString('pt-BR')}</div>
+<div class="kpis"><div class="kpi"><b>${ok} de ${idx.length}</b><span>acertos</span></div><div class="kpi"><b>${pct}%</b><span>seu aproveitamento</span></div><div class="kpi"><b>${media != null ? media + '%' : '·'}</b><span>média de acerto da turma</span></div>${S.pl ? `<div class="kpi"><b>${pos}º de ${n}</b><span>ranking · ${meu.toLocaleString('pt-BR')} pontos</span></div>` : ''}</div>
+<table><thead><tr><th>Nº</th><th>Questão</th><th>Sua</th><th>Certa</th><th></th><th>Turma</th></tr></thead><tbody>${linhas}</tbody></table>
+<div class="rod">A prova PSM I exige 85% de acerto. Fonte das respostas: The Scrum Guide (2020).</div><script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`;
+  const w = window.open('', '_blank'); if (w) { w.document.write(html); w.document.close(); } else { const u = URL.createObjectURL(new Blob([html], { type: 'text/html' })); location.href = u; }
 }
 </script>
 </body>
