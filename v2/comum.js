@@ -5,7 +5,7 @@ const PULSO = {
   cores: ["#E5662C", "#2F6B6F", "#B5781E", "#4E6E8E", "#7A4E6D", "#5E7D52", "#B04A1C", "#8A6A55"],
   tipos: {
     multipla: "Múltipla escolha", varias: "Várias escolhas", nuvem: "Nuvem de palavras",
-    escala5: "Escala de 1 a 5", escala10: "Escala de 0 a 10", aberta: "Pergunta aberta", ranking: "Ranking"
+    escala5: "Escala de 1 a 5", escala10: "Escala de 0 a 10", aberta: "Pergunta aberta", ranking: "Ranking", triade: "Tríade de sensemaking", mapa: "Mapa de dois eixos"
   }
 };
 const $ = s => document.querySelector(s);
@@ -40,3 +40,22 @@ function aparelho() {
   catch (e) { return String(Date.now()) + Math.random().toString(16).slice(2); }
 }
 function plural(n, um, varios) { return n === 1 ? um : varios; }
+
+// Sensemaking: geometria comum ao participante e ao painel.
+const SENSE = {
+  tri: {A: [150, 22], B: [18, 250], C: [282, 250]},
+  // Pesos (a, b, c) do ponto p no triângulo; fora dele, o ponto é trazido para a borda.
+  pesos(p) {
+    const {A, B, C} = SENSE.tri, det = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]);
+    let a = ((B[1] - C[1]) * (p[0] - C[0]) + (C[0] - B[0]) * (p[1] - C[1])) / det;
+    let b = ((C[1] - A[1]) * (p[0] - C[0]) + (A[0] - C[0]) * (p[1] - C[1])) / det;
+    let c = 1 - a - b;
+    a = Math.max(0, a); b = Math.max(0, b); c = Math.max(0, c); const s = a + b + c || 1;
+    return [a / s, b / s, c / s].map(v => Math.round(v * 1000) / 1000);
+  },
+  ponto(w) { const {A, B, C} = SENSE.tri; return [w[0] * A[0] + w[1] * B[0] + w[2] * C[0], w[0] * A[1] + w[1] * B[1] + w[2] * C[1]]; },
+  rotMapa(op) {
+    op = op || []; const q = {x0: op[0] || "Menos", x1: op[1] || "Mais", y0: op[2] || "Menos", y1: op[3] || "Mais"};
+    q.quad = [op[4] || "", op[5] || "", op[6] || "", op[7] || ""]; return q;
+  }
+};

@@ -69,6 +69,21 @@ footer{flex:none;display:flex;justify-content:space-between;padding:0 1.8em .9em
 .mural{flex:1;min-height:0;columns:3;column-gap:1.1em;overflow:hidden}
 .nota{break-inside:avoid;background:var(--paper);border:1px solid var(--rule);border-left:.35em solid var(--orange);border-radius:.7em;padding:.9em 1.1em;margin-bottom:1.1em;font-size:1.15em;line-height:1.35;animation:entra .7s both}
 @keyframes entra{from{opacity:0;transform:translateY(1em)}to{opacity:1;transform:none}}
+/* sensemaking */
+.sm{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:2.4em;align-items:center}
+.sm .fig{height:100%;min-height:0;display:flex;align-items:center;justify-content:center}
+.sm svg{width:100%;height:100%;max-height:100%;display:block;overflow:visible}
+.sm .pt{animation:cai .7s cubic-bezier(.2,.9,.3,1.3) both}
+@keyframes cai{from{opacity:0;transform:scale(0)}to{opacity:1;transform:scale(1)}}
+.sm .pt{transform-box:fill-box;transform-origin:center}
+.sm .lado{display:flex;flex-direction:column;gap:1.1em}
+.sm .rot{font-size:.78em;letter-spacing:.2em;font-weight:700;text-transform:uppercase;color:var(--muted)}
+.sm .lin{display:grid;grid-template-columns:4.2em 1fr;gap:.8em;align-items:center;font-size:1.15em}
+.sm .lin b{font-size:1.5em;line-height:1}
+.sm .lin .tr{height:.7em;background:var(--trilho);border-radius:1em;overflow:hidden;margin-top:.35em}
+.sm .lin .ch{height:100%;border-radius:1em;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.sm .lin span{line-height:1.2;font-weight:500}
+.sm .leit{background:var(--paper);border:1px solid var(--rule);border-left:.35em solid var(--orange);border-radius:.7em;padding:.8em 1em;font-size:1.05em;line-height:1.35}
 /* palco (QR em destaque) */
 .palco{position:fixed;inset:0;background:transparent;color:var(--creme);display:none;align-items:center;justify-content:center;gap:5em;z-index:30;padding:3em;cursor:pointer}
 .palco.on{display:flex}
@@ -117,7 +132,7 @@ body.relatorio .palco-dados{min-height:32em}
   <div class="txt"><small id="pevento"></small><h2 id="ppergunta"></h2><div class="url" id="url2"></div><div class="cont" id="pcont"></div></div>
 </div>
 <script src="../v2/qrcode.js"></script>
-<script src="../v2/comum.js"></script>
+<script src="../v2/comum.js?v=20261218"></script>
 <script>
 const ID = parametro("i"), EMBED = parametro("embed") !== null, RELATORIO = parametro("relatorio") !== null;
 if (EMBED) document.body.classList.add("embed");
@@ -213,6 +228,53 @@ function mural(notas) {
   if (!el.querySelector(".mural")) el.innerHTML = '<div class="mural"></div>';
   el.querySelector(".mural").innerHTML = notas.slice(0, RELATORIO ? 500 : 24).map(n => `<div class="nota">${esc(n)}</div>`).join("");
 }
+const TRI_COR = ["#E5662C", "#2F6B6F", "#B5781E"];
+let SM_PREV = 0;
+// Texto do SVG quebrado em linhas curtas, para os rótulos nunca saírem da figura
+function svgTxt(t, x, y, anc, fs, cor, max, sobe) {
+  const ps = String(t || "").split(" "), ls = []; let l = "";
+  ps.forEach(w => { if ((l + " " + w).trim().length > max && l) { ls.push(l); l = w; } else l = (l + " " + w).trim(); }); if (l) ls.push(l);
+  const y0 = sobe ? y - (ls.length - 1) * fs * 1.15 : y;
+  return `<text x="${x}" y="${y0}" text-anchor="${anc}" font-family="Poppins" font-weight="700" font-size="${fs}" fill="${cor}">${ls.map((z, i) => `<tspan x="${x}" dy="${i ? fs * 1.15 : 0}">${esc(z)}</tspan>`).join("")}</text>`;
+}
+function triade(d) {
+  const el = $("#dados"), op = CFG.opcoes, {A, B, C} = SENSE.tri;
+  const pts = d.marcas.map((w, i) => { const p = SENSE.ponto(w); const k = w.indexOf(Math.max(...w)); return `<circle class="${i >= SM_PREV ? "pt" : ""}" cx="${p[0]}" cy="${p[1]}" r="6.5" fill="${Math.max(...w) < .45 ? "#7A4E6D" : TRI_COR[k]}" fill-opacity=".62" stroke="#fff" stroke-width="1.2" style="animation-delay:${Math.min(Math.max(0, i - SM_PREV) * 25, 900)}ms"/>`; }).join("");
+  const m = SENSE.ponto(d.media);
+  const fig = `<svg viewBox="-40 -40 380 340"><defs><linearGradient id="gtp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE3D4"/><stop offset="1" stop-color="#F6EEE6"/></linearGradient></defs>
+    <polygon points="${A} ${B} ${C}" fill="url(#gtp)" stroke="#E5662C" stroke-width="2.2" stroke-linejoin="round"/>
+    <polygon points="${SENSE.ponto([.5,.5,0])} ${SENSE.ponto([0,.5,.5])} ${SENSE.ponto([.5,0,.5])}" fill="#fff" fill-opacity=".35" stroke="#7A4E6D" stroke-opacity=".35" stroke-dasharray="4 5"/>
+    ${pts}
+    <g transform="translate(${m[0]},${m[1]})"><circle r="15" fill="none" stroke="#2A211C" stroke-width="2.6"/><circle r="3" fill="#2A211C"/></g>
+    <text x="${m[0] + 20}" y="${m[1] - 14}" font-family="Poppins" font-weight="700" font-size="12" fill="#2A211C">média</text>
+    ${svgTxt(op[0], A[0], A[1] - 14, "middle", 13, TRI_COR[0], 30, true)}
+    ${svgTxt(op[1], B[0] - 6, B[1] + 24, "start", 13, TRI_COR[1], 22)}
+    ${svgTxt(op[2], C[0] + 6, C[1] + 24, "end", 13, TRI_COR[2], 22)}</svg>`;
+  const pct = d.media.map(v => Math.round(v * 100)), tot = d.total || 1;
+  const zonas = [`Perto de ${op[0] || "A"}`, `Perto de ${op[1] || "B"}`, `Perto de ${op[2] || "C"}`, "No equilíbrio"], zc = TRI_COR.concat("#7A4E6D");
+  const maior = pct.indexOf(Math.max(...pct));
+  const lado = `<div class="lado"><div class="rot">Média da turma</div>${op.slice(0, 3).map((o, i) => `<div class="lin"><b style="color:${TRI_COR[i]}">${pct[i]}%</b><div><span>${esc(o)}</span><div class="tr"><div class="ch" style="width:${pct[i]}%;background:${TRI_COR[i]}"></div></div></div></div>`).join("")}
+    <div class="rot" style="margin-top:.4em">Onde as pessoas se posicionaram</div>${zonas.map((z, i) => `<div class="lin"><b style="color:${zc[i]}">${d.zonas[i]}</b><div><span>${esc(z)}</span><div class="tr"><div class="ch" style="width:${Math.round(d.zonas[i] / tot * 100)}%;background:${zc[i]}"></div></div></div></div>`).join("")}
+    <div class="leit">Na média, a turma está mais perto de <b>${esc(op[maior] || "")}</b>. O que explica os pontos que estão longe da média?</div></div>`;
+  el.innerHTML = `<div class="sm"><div class="fig">${fig}</div>${lado}</div>`; SM_PREV = d.total;
+}
+function mapa(d) {
+  const el = $("#dados"), q = SENSE.rotMapa(CFG.opcoes), qc = ["#B04A1C", "#2F6B6F", "#8A7D72", "#B5781E"];
+  const pts = d.marcas.map((r, i) => { const x = r[0] * 3, y = 300 - r[1] * 3, k = (r[1] >= 50 ? 0 : 2) + (r[0] >= 50 ? 1 : 0); return `<circle class="${i >= SM_PREV ? "pt" : ""}" cx="${x}" cy="${y}" r="6.5" fill="${qc[k]}" fill-opacity=".62" stroke="#fff" stroke-width="1.2" style="animation-delay:${Math.min(Math.max(0, i - SM_PREV) * 25, 900)}ms"/>`; }).join("");
+  const mx = d.media[0] * 3, my = 300 - d.media[1] * 3;
+  const nq = (x, y, n, c) => n ? `<text x="${x}" y="${y}" text-anchor="middle" font-family="Poppins" font-weight="700" font-size="12.5" fill="${c}">${esc(n)}</text>` : "";
+  const fig = `<svg viewBox="-40 -10 360 352"><rect x="0" y="0" width="150" height="150" fill="#FDE9DD"/><rect x="150" y="0" width="150" height="150" fill="#E3EEEE"/><rect x="0" y="150" width="150" height="150" fill="#F2ECE5"/><rect x="150" y="150" width="150" height="150" fill="#F7EBD3"/>
+    <rect x="0" y="0" width="300" height="300" rx="8" fill="none" stroke="#2A211C" stroke-opacity=".25" stroke-width="1.6"/><line x1="150" y1="0" x2="150" y2="300" stroke="#2A211C" stroke-opacity=".2" stroke-dasharray="5 5"/><line x1="0" y1="150" x2="300" y2="150" stroke="#2A211C" stroke-opacity=".2" stroke-dasharray="5 5"/>
+    ${nq(75, 20, q.quad[0], qc[0])}${nq(225, 20, q.quad[1], qc[1])}${nq(75, 290, q.quad[2], qc[2])}${nq(225, 290, q.quad[3], qc[3])}
+    ${pts}<g transform="translate(${mx},${my})"><circle r="14" fill="none" stroke="#2A211C" stroke-width="2.6"/><circle r="3" fill="#2A211C"/></g><text x="${mx + 18}" y="${my - 12}" font-family="Poppins" font-weight="700" font-size="11.5" fill="#2A211C">média</text>
+    ${svgTxt("← " + q.x0, 0, 320, "start", 11.5, "#8A7D72", 30)}${svgTxt(q.x1 + " →", 300, 320, "end", 11.5, "#8A7D72", 30)}
+    <text transform="translate(-14,300) rotate(-90)" font-family="Poppins" font-size="12" font-weight="700" fill="#8A7D72">${esc(q.y0)}</text><text transform="translate(-14,0) rotate(-90)" text-anchor="end" font-family="Poppins" font-size="12" font-weight="700" fill="#8A7D72">${esc(q.y1)} ↑</text></svg>`;
+  const tot = d.total || 1, nomes = q.quad.map((n, i) => n || ["Alto à esquerda", "Alto à direita", "Baixo à esquerda", "Baixo à direita"][i]);
+  const maior = d.quadrantes.indexOf(Math.max(...d.quadrantes));
+  const lado = `<div class="lado"><div class="rot">Onde as pessoas estão</div>${nomes.map((n, i) => `<div class="lin"><b style="color:${qc[i]}">${Math.round(d.quadrantes[i] / tot * 100)}%</b><div><span>${esc(n)}</span><div class="tr"><div class="ch" style="width:${Math.round(d.quadrantes[i] / tot * 100)}%;background:${qc[i]}"></div></div></div></div>`).join("")}
+    <div class="leit">A maior parte da turma está em <b>${esc(nomes[maior])}</b>. Quem está em outro quadrante: o que vê que os demais ainda não veem?</div></div>`;
+  el.innerHTML = `<div class="sm"><div class="fig">${fig}</div>${lado}</div>`; SM_PREV = d.total;
+}
 function desenhar(d) {
   if (!d.total) { $("#dados").innerHTML = '<div class="vazio">Aguardando as primeiras respostas.</div>'; return; }
   const t = CFG.tipo;
@@ -221,6 +283,8 @@ function desenhar(d) {
   else if (t === "escala5" || t === "escala10") escala(d);
   else if (t === "nuvem") nuvem(d.palavras);
   else if (t === "aberta") mural(d.notas);
+  else if (t === "triade") triade(d);
+  else if (t === "mapa") mapa(d);
 }
 async function atualizar() {
   if (emCurso) return; emCurso = true;

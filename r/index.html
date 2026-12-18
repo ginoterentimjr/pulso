@@ -61,6 +61,16 @@ nav{position:fixed;left:0;right:0;bottom:0;padding:.9em 1.2em calc(.9em + env(sa
 .email p{margin:0 0 .8em;font-size:.86em;color:var(--body)}
 .email input{width:100%;font:inherit;font-size:1.05em;border:1.5px solid var(--rule);border-radius:1em;padding:.8em 1em;background:#fff;color:var(--ink);outline:none}
 .email input:focus{border-color:var(--orange)}
+.sense{background:var(--card);border:1.5px solid var(--rule);border-radius:1.1em;padding:.8em .6em .6em;touch-action:none;user-select:none}
+.sense svg{display:block;width:100%;height:auto;cursor:crosshair}
+.sense .lab{font-size:.82em;font-weight:700;color:var(--ink);line-height:1.2}
+.sense .labs{display:flex;justify-content:space-between;gap:.8em;margin-top:.3em}
+.sense .labs span{flex:1;font-size:.8em;font-weight:700;line-height:1.2}
+.sense .labs span:last-child{text-align:right}
+.sense .topo{text-align:center;margin-bottom:.2em}
+.mapa-wrap{display:grid;grid-template-columns:1.6em 1fr;gap:.3em;align-items:stretch}
+.mapa-wrap .ylab{writing-mode:vertical-rl;transform:rotate(180deg);display:flex;justify-content:space-between;font-size:.74em;font-weight:700;color:var(--muted)}
+.leitura{margin-top:.7em;font-size:.84em;color:var(--body);text-align:center;min-height:1.3em}
 .passo{font-size:.72em;letter-spacing:.18em;font-weight:700;color:var(--orange);text-transform:uppercase;margin:.2em 0 .3em}
 </style>
 </head>
@@ -72,7 +82,7 @@ nav{position:fixed;left:0;right:0;bottom:0;padding:.9em 1.2em calc(.9em + env(sa
 <main id="area"><div class="aviso">Carregando…</div></main>
 <nav id="nav" class="oculto"><button id="enviar" disabled>Enviar</button></nav>
 <script src="../v2/qrcode.js"></script>
-<script src="../v2/comum.js"></script>
+<script src="../v2/comum.js?v=20261218"></script>
 <script>
 let ID = parametro("i");
 const EV = parametro("e");
@@ -86,6 +96,7 @@ function pronto() {
   if (t === "nuvem") return Array.isArray(resp) && resp.some(p => p.trim());
   if (t === "aberta") return typeof resp === "string" && resp.trim().length > 1;
   if (t === "ranking") return Array.isArray(resp);
+  if (t === "triade" || t === "mapa") return Array.isArray(resp);
   return false;
 }
 function botao() { $("#enviar").disabled = !pronto(); }
@@ -143,6 +154,34 @@ function montar() {
       });
     };
     desenhar();
+  } else if (t === "triade") {
+    c.insertAdjacentHTML("beforebegin", '<p class="dica">Toque no triângulo onde está a sua experiência. Quanto mais perto de um canto, mais aquele aspecto pesa.</p>');
+    const op = CFG.opcoes, {A, B, C} = SENSE.tri;
+    c.innerHTML = `<div class="sense"><div class="topo lab">${esc(op[0] || "")}</div>
+      <svg viewBox="0 0 300 268" id="tri"><defs><linearGradient id="gt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE3D4"/><stop offset="1" stop-color="#F6EEE6"/></linearGradient></defs>
+      <polygon points="${A} ${B} ${C}" fill="url(#gt)" stroke="#E5662C" stroke-width="2.5" stroke-linejoin="round"/>
+      <polygon points="${SENSE.ponto([.5,.5,0])} ${SENSE.ponto([0,.5,.5])} ${SENSE.ponto([.5,0,.5])}" fill="none" stroke="#E5662C" stroke-opacity=".25" stroke-dasharray="4 5"/>
+      <circle cx="${A[0]}" cy="${A[1]}" r="6" fill="#E5662C"/><circle cx="${B[0]}" cy="${B[1]}" r="6" fill="#2F6B6F"/><circle cx="${C[0]}" cy="${C[1]}" r="6" fill="#B5781E"/>
+      <g id="marca" style="display:none"><circle r="15" fill="#E5662C" fill-opacity=".18"/><circle r="8" fill="#E5662C" stroke="#fff" stroke-width="3"/></g></svg>
+      <div class="labs"><span style="color:#2F6B6F">${esc(op[1] || "")}</span><span style="color:#B5781E">${esc(op[2] || "")}</span></div></div><div class="leitura" id="leitura">Toque para marcar.</div>`;
+    const svg = $("#tri"), mk = $("#marca"), ler = ev => { const pt = svg.createSVGPoint(), e = ev.touches ? ev.touches[0] : ev; pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
+    const marcar = ev => { ev.preventDefault(); const w = SENSE.pesos(ler(ev)), p = SENSE.ponto(w); resp = w; mk.style.display = ""; mk.setAttribute("transform", `translate(${p[0]},${p[1]})`);
+      $("#leitura").innerHTML = op.map((o, i) => `<b>${Math.round(w[i] * 100)}%</b> ${esc(o)}`).join(" · "); botao(); };
+    let arr = false; svg.addEventListener("pointerdown", e => { arr = true; marcar(e); }); svg.addEventListener("pointermove", e => { if (arr) marcar(e); }); addEventListener("pointerup", () => arr = false);
+  } else if (t === "mapa") {
+    c.insertAdjacentHTML("beforebegin", '<p class="dica">Toque no quadro onde está a sua situação hoje.</p>');
+    const q = SENSE.rotMapa(CFG.opcoes);
+    const quad = (x, y, n, cor) => n ? `<text x="${x}" y="${y}" text-anchor="middle" font-family="Poppins" font-size="11" font-weight="700" fill="${cor}" fill-opacity=".75">${esc(n)}</text>` : "";
+    c.innerHTML = `<div class="sense"><div class="mapa-wrap"><div class="ylab"><span>${esc(q.y0)}</span><span>${esc(q.y1)} ↑</span></div>
+      <svg viewBox="0 0 300 300" id="mapa"><rect x="0" y="0" width="150" height="150" fill="#FDE9DD"/><rect x="150" y="0" width="150" height="150" fill="#E3EEEE"/><rect x="0" y="150" width="150" height="150" fill="#F6EEE6"/><rect x="150" y="150" width="150" height="150" fill="#F7EBD3"/>
+      <rect x="1" y="1" width="298" height="298" rx="10" fill="none" stroke="#2A211C" stroke-opacity=".25" stroke-width="2"/><line x1="150" y1="0" x2="150" y2="300" stroke="#2A211C" stroke-opacity=".22" stroke-dasharray="5 5"/><line x1="0" y1="150" x2="300" y2="150" stroke="#2A211C" stroke-opacity=".22" stroke-dasharray="5 5"/>
+      ${quad(75, 22, q.quad[0], "#B04A1C")}${quad(225, 22, q.quad[1], "#2F6B6F")}${quad(75, 290, q.quad[2], "#8A7D72")}${quad(225, 290, q.quad[3], "#B5781E")}
+      <g id="marca" style="display:none"><circle r="15" fill="#E5662C" fill-opacity=".18"/><circle r="8" fill="#E5662C" stroke="#fff" stroke-width="3"/></g></svg></div>
+      <div class="labs" style="margin-left:1.9em"><span style="color:var(--muted)">${esc(q.x0)}</span><span style="color:var(--muted)">${esc(q.x1)} →</span></div></div><div class="leitura" id="leitura">Toque para marcar.</div>`;
+    const svg = $("#mapa"), mk = $("#marca"), ler = ev => { const pt = svg.createSVGPoint(), e = ev.touches ? ev.touches[0] : ev; pt.x = e.clientX; pt.y = e.clientY; const r = pt.matrixTransform(svg.getScreenCTM().inverse()); return [Math.min(300, Math.max(0, r.x)), Math.min(300, Math.max(0, r.y))]; };
+    const marcar = ev => { ev.preventDefault(); const [x, y] = ler(ev); resp = [Math.round(x / 3 * 10) / 10, Math.round((300 - y) / 3 * 10) / 10]; mk.style.display = ""; mk.setAttribute("transform", `translate(${x},${y})`);
+      const nq = q.quad[(resp[1] >= 50 ? 0 : 2) + (resp[0] >= 50 ? 1 : 0)]; $("#leitura").innerHTML = nq ? `Você está em <b>${esc(nq)}</b>.` : "Marcado. Toque de novo para ajustar."; botao(); };
+    let arr = false; svg.addEventListener("pointerdown", e => { arr = true; marcar(e); }); svg.addEventListener("pointermove", e => { if (arr) marcar(e); }); addEventListener("pointerup", () => arr = false);
   }
   $("#nav").classList.remove("oculto"); botao();
 }

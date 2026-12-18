@@ -6,14 +6,15 @@
  * Implantação: Implantar > Nova implantação > App da Web; executar como: eu; acesso: qualquer pessoa.
  * Primeira vez: executar a função configurar() no editor e autorizar; o token de administração aparece no registro.
  */
-var VERSAO = '2026-12-12';
+var VERSAO = '2026-12-18';
 var BASE = 'https://ginoterentimjr.github.io/pulso/';
 var IMG = BASE + 'img/relatorio/';
 var MODELO_IA = 'claude-opus-5-5';
 var MODELO_IA_RESERVA = 'claude-haiku-5-5';
-var TIPOS = ['multipla', 'varias', 'nuvem', 'escala5', 'escala10', 'aberta', 'ranking'];
+var TIPOS = ['multipla', 'varias', 'nuvem', 'escala5', 'escala10', 'aberta', 'ranking', 'triade', 'mapa'];
 var NOME_TIPO = {multipla: 'Múltipla escolha', varias: 'Várias escolhas', nuvem: 'Nuvem de palavras', escala5: 'Escala de 1 a 5',
-                 escala10: 'Escala de 0 a 10', aberta: 'Pergunta aberta', ranking: 'Ranking'};
+                 escala10: 'Escala de 0 a 10', aberta: 'Pergunta aberta', ranking: 'Ranking',
+                 triade: 'Tríade de sensemaking', mapa: 'Mapa de dois eixos'};
 var CAB = {
   Eventos: ['id', 'nome', 'cliente', 'data', 'compromisso', 'destinatarios', 'contexto', 'minimo', 'status', 'chave', 'enviado_em', 'pdf', 'apresentacao', 'criado', 'enviar_contratantes', 'enviar_participantes'],
   Interacoes: ['id', 'evento', 'ordem', 'titulo', 'pergunta', 'tipo', 'opcoes', 'status', 'estilo', 'criado'],
@@ -208,6 +209,17 @@ function validar(it, r) {
   if (t === 'escala10') { r = Number(r); return r >= 0 && r <= 10 && Math.floor(r) === r ? r : null; }
   if (t === 'nuvem') { if (!Array.isArray(r)) return null; r = r.map(function (p) { return seguro(p, 30).replace(/^'/, ''); }).filter(Boolean).slice(0, 3); return r.length ? r : null; }
   if (t === 'aberta') { r = seguro(r, 400).replace(/^'/, ''); return r.length > 1 ? r : null; }
+  if (t === 'triade') {
+    if (!Array.isArray(r) || r.length !== 3) return null; r = r.map(Number);
+    if (r.some(function (x) { return !(x >= 0 && x <= 1); })) return null;
+    var s3 = r.reduce(sum, 0); if (s3 < 0.97 || s3 > 1.03) return null;
+    return r.map(function (x) { return Math.round(x / s3 * 1000) / 1000; });
+  }
+  if (t === 'mapa') {
+    if (!Array.isArray(r) || r.length !== 2) return null; r = r.map(Number);
+    if (r.some(function (x) { return !(x >= 0 && x <= 100); })) return null;
+    return r.map(function (x) { return Math.round(x * 10) / 10; });
+  }
   return null;
 }
 
@@ -268,6 +280,20 @@ function agregar(it, linhas) {
   } else if (t === 'aberta') {
     d.notas = rs.map(function (x) { return x.r; }).reverse();
     d.total = rs.length;
+  } else if (t === 'triade') {
+    // Cada marca é o peso de cada vértice (soma 1). Zonas: o vértice que pesa mais; "equilíbrio" quando nenhum passa de 45%.
+    d.marcas = rs.map(function (x) { return x.r; }).filter(function (r) { return Array.isArray(r) && r.length === 3; });
+    d.total = d.marcas.length;
+    d.media = [0, 1, 2].map(function (i) { return d.total ? Math.round(d.marcas.reduce(function (a, r) { return a + r[i]; }, 0) / d.total * 1000) / 1000 : 0; });
+    d.zonas = [0, 0, 0, 0];
+    d.marcas.forEach(function (r) { var m = Math.max(r[0], r[1], r[2]); d.zonas[m < 0.45 ? 3 : r.indexOf(m)]++; });
+  } else if (t === 'mapa') {
+    // Marcas de 0 a 100 nos dois eixos. Quadrantes: 0 alto-esquerda, 1 alto-direita, 2 baixo-esquerda, 3 baixo-direita.
+    d.marcas = rs.map(function (x) { return x.r; }).filter(function (r) { return Array.isArray(r) && r.length === 2; });
+    d.total = d.marcas.length;
+    d.media = [0, 1].map(function (i) { return d.total ? Math.round(d.marcas.reduce(function (a, r) { return a + r[i]; }, 0) / d.total * 10) / 10 : 0; });
+    d.quadrantes = [0, 0, 0, 0];
+    d.marcas.forEach(function (r) { d.quadrantes[(r[1] >= 50 ? 0 : 2) + (r[0] >= 50 ? 1 : 0)]++; });
   }
   return d;
 }
@@ -478,6 +504,48 @@ function acaoRelatorio(req) {
   return r;
 }
 
+function rotulosMapa(op) {
+  op = op || [];
+  var q = {x0: op[0] || 'Menos', x1: op[1] || 'Mais', y0: op[2] || 'Menos', y1: op[3] || 'Mais'};
+  q.quad = [op[4] || (q.y1 + ' e ' + q.x0), op[5] || (q.y1 + ' e ' + q.x1), op[6] || (q.y0 + ' e ' + q.x0), op[7] || (q.y0 + ' e ' + q.x1)];
+  return q;
+}
+function triadeSlides(p, a, op, tom, y) {
+  var lado = 230, hT = lado * 0.866, x0 = M + 70, top = y + 18, base = top + hT;
+  var A = [x0 + lado / 2, top], B = [x0, base], C = [x0 + lado, base];
+  p.forma(x0, top, lado, hT, claro(tom, 0.9), {forma: 'TRIANGLE', borda: tom, esp: 1.2});
+  a.marcas.slice(0, 300).forEach(function (r) {
+    var px = r[0] * A[0] + r[1] * B[0] + r[2] * C[0], py = r[0] * A[1] + r[1] * B[1] + r[2] * C[1];
+    p.forma(px - 3.5, py - 3.5, 7, 7, tom, {forma: 'ELLIPSE', alfa: 0.55});
+  });
+  var mx = a.media[0] * A[0] + a.media[1] * B[0] + a.media[2] * C[0], my = a.media[0] * A[1] + a.media[1] * B[1] + a.media[2] * C[1];
+  p.forma(mx - 8, my - 8, 16, 16, null, {forma: 'ELLIPSE', borda: COR.tinta, esp: 2});
+  p.texto(A[0] - 80, top - 20, 160, 14, [[cortar(op[0] || 'A', 40), {t: 9.5, neg: true, cor: COR.tinta}]], {al: 'CENTER'});
+  p.texto(B[0] - 70, base + 6, 140, 26, [[cortar(op[1] || 'B', 40), {t: 9.5, neg: true, cor: COR.tinta}]], {al: 'CENTER'});
+  p.texto(C[0] - 70, base + 6, 140, 26, [[cortar(op[2] || 'C', 40), {t: 9.5, neg: true, cor: COR.tinta}]], {al: 'CENTER'});
+  var lx = x0 + lado + 70, ly = top + 6, nomes = ['Perto de ' + (op[0] || 'A'), 'Perto de ' + (op[1] || 'B'), 'Perto de ' + (op[2] || 'C'), 'No equilíbrio'];
+  p.texto(lx, ly, W - lx - M, 14, [['MÉDIA DA PLATEIA', {t: 8, neg: true, cor: tom}]]); ly += 18;
+  [0, 1, 2].forEach(function (i) { p.texto(lx, ly, W - lx - M, 16, [[Math.round(a.media[i] * 100) + '%  ', {t: 13, neg: true, cor: tom}], [cortar(op[i] || '', 46), {t: 10.5, cor: COR.corpo}]]); ly += 20; });
+  ly += 8; p.texto(lx, ly, W - lx - M, 14, [['ONDE AS PESSOAS SE POSICIONARAM', {t: 8, neg: true, cor: tom}]]); ly += 18;
+  nomes.forEach(function (n, i) { p.texto(lx, ly, W - lx - M, 16, [[a.zonas[i] + '  ', {t: 13, neg: true, cor: tom}], [cortar(n, 50), {t: 10.5, cor: COR.corpo}]]); ly += 20; });
+  return Math.max(base + 40, ly + 10);
+}
+function mapaSlides(p, a, op, tom, y) {
+  var q = rotulosMapa(op), lado = 230, x0 = M + 70, top = y + 10, mid = lado / 2;
+  [[0, 0, 0.92], [mid, 0, 0.86], [0, mid, 0.95], [mid, mid, 0.9]].forEach(function (c) { p.forma(x0 + c[0], top + c[1], mid, mid, claro(tom, c[2])); });
+  p.forma(x0, top, lado, lado, null, {borda: tom, esp: 1.2});
+  a.marcas.slice(0, 300).forEach(function (r) { var px = x0 + r[0] / 100 * lado, py = top + (1 - r[1] / 100) * lado; p.forma(px - 3.5, py - 3.5, 7, 7, tom, {forma: 'ELLIPSE', alfa: 0.55}); });
+  var mx = x0 + a.media[0] / 100 * lado, my = top + (1 - a.media[1] / 100) * lado; p.forma(mx - 8, my - 8, 16, 16, null, {forma: 'ELLIPSE', borda: COR.tinta, esp: 2});
+  p.texto(x0, top + lado + 6, mid, 14, [['← ' + cortar(q.x0, 28), {t: 8.5, cor: COR.muted}]]);
+  p.texto(x0 + mid, top + lado + 6, mid, 14, [[cortar(q.x1, 28) + ' →', {t: 8.5, cor: COR.muted}]], {al: 'END'});
+  p.texto(x0 - 66, top, 60, 30, [[cortar(q.y1, 30) + ' ↑', {t: 8.5, cor: COR.muted}]], {al: 'END'});
+  p.texto(x0 - 66, top + lado - 28, 60, 30, [[cortar(q.y0, 30) + ' ↓', {t: 8.5, cor: COR.muted}]], {al: 'END'});
+  var lx = x0 + lado + 50, ly = top + 4;
+  p.texto(lx, ly, W - lx - M, 14, [['QUADRANTES', {t: 8, neg: true, cor: tom}]]); ly += 18;
+  q.quad.forEach(function (n, i) { var pc = a.total ? Math.round(a.quadrantes[i] / a.total * 100) : 0; p.texto(lx, ly, W - lx - M, 30, [[pc + '%  ', {t: 13, neg: true, cor: tom}], [cortar(n, 60), {t: 10.5, cor: COR.corpo}]]); ly += 24; });
+  return top + lado + 34;
+}
+
 // ============================================================ relatório: dados
 function dadosRelatorio(ev) {
   var its = interacoesDe(ev.id), rs = ler('Respostas'), pessoas = {}, total = 0;
@@ -501,6 +569,8 @@ function resumoParaIA(ev, dados) {
       if (a.dist) { o.media = a.media; o.distribuicao = a.dist; o.extremos = x.opcoes; if (a.nps != null) o.nps = a.nps; }
       if (a.palavras) o.palavras = a.palavras.slice(0, 40);
       if (a.notas) o.respostas_abertas = a.notas.slice(0, 80);
+      if (a.marcas && x.it.tipo === 'triade') { o.vertices = x.opcoes.slice(0, 3); o.media_pct = a.media.map(function (v, i) { return {vertice: x.opcoes[i], pct: Math.round(v * 100)}; }); o.zonas = ['perto de ' + (x.opcoes[0] || 'A'), 'perto de ' + (x.opcoes[1] || 'B'), 'perto de ' + (x.opcoes[2] || 'C'), 'no equilíbrio'].map(function (z, i) { return {zona: z, pessoas: a.zonas[i]}; }); o.nota = 'Tríade de sensemaking: cada pessoa marca um ponto no triângulo; a posição indica o peso relativo de cada vértice na experiência dela.'; }
+      if (a.marcas && x.it.tipo === 'mapa') { var q = rotulosMapa(x.opcoes); o.eixos = {x: [q.x0, q.x1], y: [q.y0, q.y1]}; o.media = {x: a.media[0], y: a.media[1]}; o.quadrantes = q.quad.map(function (n, i) { return {quadrante: n, pessoas: a.quadrantes[i]}; }); o.nota = 'Mapa de dois eixos de 0 a 100; cada pessoa marca um ponto.'; }
       return o;
     })
   };
@@ -644,7 +714,7 @@ function textoPadrao(ev, dados) {
 var W = 595.28, H = 841.89, M = 51;
 var COR = {tinta: '#2A211C', corpo: '#4A3F37', muted: '#8A7D72', regra: '#E3DAD0', papel: '#F6F2EC', cartao: '#FFFDF9', laranja: '#E5662C', terra: '#B04A1C', escuro: '#1B1512', creme: '#FBEEE5', ouro: '#C9A24D'};
 var TONS = ['#B04A1C', '#4E6E8E', '#2F6B6F', '#5E7D52', '#7A4E6D', '#B5781E', '#8E3B50', '#35608F'];
-var ICONE_TIPO = {multipla: 'check', varias: 'layers', nuvem: 'sparkles', escala5: 'gauge', escala10: 'gauge', aberta: 'message-square-text', ranking: 'trending-up'};
+var ICONE_TIPO = {multipla: 'check', varias: 'layers', nuvem: 'sparkles', escala5: 'gauge', escala10: 'gauge', aberta: 'message-square-text', ranking: 'trending-up', triade: 'compass', mapa: 'target'};
 
 function rgb(h) { h = h.replace('#', ''); return {red: parseInt(h.substr(0, 2), 16) / 255, green: parseInt(h.substr(2, 2), 16) / 255, blue: parseInt(h.substr(4, 2), 16) / 255}; }
 function claro(h, k) { var c = rgb(h); var f = function (v) { return Math.round((v + (1 - v) * k) * 255); }; return '#' + [f(c.red), f(c.green), f(c.blue)].map(function (n) { return ('0' + n.toString(16)).slice(-2); }).join(''); }
@@ -922,6 +992,8 @@ function montarApresentacao(ev, dados, tx) {
       yy = barrasH(p, ord, tom, yy, 0);
     } else if (a.dist) yy = colunas(p, a, t, x.opcoes, tom, yy + 10);
     else if (a.palavras) yy = nuvemSlides(p, a.palavras, tom, yy);
+    else if (a.marcas && t === 'triade') yy = triadeSlides(p, a, x.opcoes, tom, yy + 6);
+    else if (a.marcas && t === 'mapa') yy = mapaSlides(p, a, x.opcoes, tom, yy + 6);
     var limite = H - 80;
     if (yy < limite - 80) {
       var lt = cortar(l.texto || '', 520), lh2 = altura(lt, 11.5, W - 2 * M - 34, false, 1.25), disp = limite - yy - 70;
@@ -1093,7 +1165,7 @@ function normalizarRascunho(lista) {
   return (Array.isArray(lista) ? lista : []).slice(0, 15).map(function (x) {
     var t = TIPOS.indexOf(x.tipo) >= 0 ? x.tipo : 'multipla', op = Array.isArray(x.opcoes) ? x.opcoes : [];
     op = op.map(function (o) { return limpar(String(o || '')).slice(0, 120); }).filter(Boolean);
-    if (t === 'escala5' || t === 'escala10') op = op.slice(0, 2); else if (t === 'nuvem' || t === 'aberta') op = []; else op = op.slice(0, 12);
+    if (t === 'escala5' || t === 'escala10') op = op.slice(0, 2); else if (t === 'nuvem' || t === 'aberta') op = []; else if (t === 'triade') op = op.slice(0, 3); else if (t === 'mapa') op = op.slice(0, 8); else op = op.slice(0, 12);
     return {id: x.id || '', tipo: t, titulo: limpar(String(x.titulo || '')).slice(0, 60), pergunta: limpar(String(x.pergunta || '')).slice(0, 300), opcoes: op};
   }).filter(function (x) { return x.pergunta; });
 }
@@ -1105,7 +1177,7 @@ function acaoAssistente(req) {
   var sistema = [
     'Você ajuda Gino Terentim (Rethinking Learning), consultor e palestrante brasileiro, a montar o questionário que a plateia responde pelo celular no aplicativo Pulso durante uma palestra ou oficina.',
     'Cada pergunta é exibida ao vivo num slide e alimenta o relatório enviado ao cliente ao fim da dinâmica.',
-    'Tipos disponíveis e o gráfico de cada um: multipla (uma opção; barras por opção), varias (várias opções; barras por opção), escala5 (de 1 a 5; colunas com a média; opcoes = os rótulos do menor e do maior valor), escala10 (de 0 a 10; colunas com a média; opcoes = os dois rótulos), nuvem (até três palavras; nuvem de palavras), aberta (texto livre; mural de respostas), ranking (ordenar opções; barras por pontos).',
+    'Tipos disponíveis e o gráfico de cada um: multipla (uma opção; barras por opção), varias (várias opções; barras por opção), escala5 (de 1 a 5; colunas com a média; opcoes = os rótulos do menor e do maior valor), escala10 (de 0 a 10; colunas com a média; opcoes = os dois rótulos), nuvem (até três palavras; nuvem de palavras), aberta (texto livre; mural de respostas), ranking (ordenar opções; barras por pontos), triade (sensemaking: a pessoa marca um ponto num triângulo; opcoes = exatamente os três vértices, três forças que competem entre si, todas desejáveis ou neutras; gráfico de pontos no triângulo com a média), mapa (sensemaking em dois eixos de 0 a 100; opcoes = rótulo do menor X, do maior X, do menor Y, do maior Y e, opcionalmente, os nomes dos quatro quadrantes na ordem alto-esquerda, alto-direita, baixo-esquerda, baixo-direita; gráfico de pontos com quadrantes).',
     'Escolha o tipo que gera a leitura mais útil para o objetivo e diga em uma frase por que, quando sugerir ou trocar. Perguntas curtas, claras e respondíveis em segundos no celular; nada de jargão; opções mutuamente exclusivas em múltipla escolha; de 2 a 6 opções em geral.',
     'Para escalas, sempre preencha os dois rótulos coerentes com a pergunta (por exemplo, "Nada preparada" e "Totalmente preparada").',
     'O título é curto (até 40 caracteres), aparece no telão e no relatório.',

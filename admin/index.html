@@ -146,7 +146,7 @@ textarea{min-height:70px;resize:vertical}
 </div>
 <div id="toast"></div>
 <script src="../v2/qrcode.js"></script>
-<script src="../v2/comum.js"></script>
+<script src="../v2/comum.js?v=20261218"></script>
 <script>
 let TOKEN = localStorage.getItem("pulso_admin") || "", EST = null, SEL = null, EDIT = null;
 const TIPOS = PULSO.tipos;
@@ -249,7 +249,7 @@ function formIt(i) {
     <div class="full"><label>Pergunta</label><input class="i_perg" value="${esc(i.pergunta)}" maxlength="300"></div>
     <div><label>Título curto <small>aparece no painel e no relatório</small></label><input class="i_tit" value="${esc(i.titulo || "")}" maxlength="120"></div>
     <div><label>Tipo</label><select class="i_tipo">${Object.entries(TIPOS).map(([k, v]) => `<option value="${k}" ${k === i.tipo ? "selected" : ""}>${v}</option>`).join("")}</select></div>
-    <div class="full b_op"><label>Opções <small>uma por linha</small></label><textarea class="i_op">${esc(esc_ ? "" : i.opcoes.join("\n"))}</textarea></div>
+    <div class="full b_op"><label>Opções <small class="i_dica">uma por linha</small></label><textarea class="i_op">${esc(esc_ ? "" : i.opcoes.join("\n"))}</textarea></div>
     <div class="b_ext"><label>Rótulo do menor valor <small>aparece sob a escala, no celular, no painel e no relatório</small></label><input class="i_ext0" value="${esc(ext[0])}" maxlength="60"></div>
     <div class="b_ext"><label>Rótulo do maior valor</label><input class="i_ext1" value="${esc(ext[1])}" maxlength="60"></div>
   </div><div class="barra"><button class="pri i_salvar">Salvar interação</button><button class="i_cancelar">Cancelar</button></div></div>`;
@@ -306,6 +306,7 @@ function formEventos(box, base) {
     const t = sel.value, ehEscala = t === "escala5" || t === "escala10";
     box.querySelectorAll(".b_ext").forEach(b => b.style.display = ehEscala ? "" : "none");
     box.querySelector(".b_op").style.display = ["nuvem", "aberta"].includes(t) || ehEscala ? "none" : "";
+    box.querySelector(".i_dica").textContent = t === "triade" ? "os três vértices, um por linha: topo, base à esquerda, base à direita" : t === "mapa" ? "uma por linha: menor X, maior X, menor Y, maior Y e, se quiser, os nomes dos quatro quadrantes (alto-esquerda, alto-direita, baixo-esquerda, baixo-direita)" : "uma por linha";
     // Ao trocar de escala, os rótulos padrão acompanham; rótulos escritos por você ficam.
     if (ehEscala && EXTREMOS[anterior] && e0.value === EXTREMOS[anterior][0] && e1.value === EXTREMOS[anterior][1]) { e0.value = EXTREMOS[t][0]; e1.value = EXTREMOS[t][1]; }
     anterior = t;
@@ -318,6 +319,8 @@ function formEventos(box, base) {
     if (["nuvem", "aberta"].includes(tipo)) op = [];
     if (!box.querySelector(".i_perg").value.trim()) return toast("Escreva a pergunta.");
     if (["multipla", "varias", "ranking"].includes(tipo) && op.length < 2) return toast("Esse tipo precisa de pelo menos duas opções.");
+    if (tipo === "triade" && op.length !== 3) return toast("A tríade precisa de exatamente três vértices.");
+    if (tipo === "mapa" && op.length < 4) return toast("O mapa precisa dos quatro rótulos dos eixos.");
     acao({acao: "salvar_interacao", interacao: Object.assign({}, base, {pergunta: box.querySelector(".i_perg").value, titulo: box.querySelector(".i_tit").value, tipo, opcoes: op})}, "Interação salva.");
   };
 }
@@ -330,7 +333,7 @@ $("#btnIA").onclick = async () => {
 (async () => { if (!TOKEN) { $("#login").classList.remove("oculto"); return; } try { await carregar(); } catch (e) { sair(); } })();
 
 // ============================================================ estúdio: montar o questionário conversando com a IA
-const GRAFICO = {multipla: "barras por opção", varias: "barras por opção", ranking: "barras por pontos", escala5: "colunas com a média", escala10: "colunas com a média", nuvem: "nuvem de palavras", aberta: "mural de respostas"};
+const GRAFICO = {multipla: "barras por opção", varias: "barras por opção", ranking: "barras por pontos", escala5: "colunas com a média", escala10: "colunas com a média", nuvem: "nuvem de palavras", aberta: "mural de respostas", triade: "pontos no triângulo, com a média", mapa: "pontos nos quadrantes, com a média"};
 const EXT_PADRAO = {escala5: ["Discordo totalmente", "Concordo totalmente"], escala10: ["Nada provável", "Muito provável"]};
 let EST_E = null, RASC = [], MSGS = [], ATUAL = 0, OUVINDO = null;
 const chaveEst = id => "pulso_estudio_" + id;
@@ -405,6 +408,8 @@ function desenharProp() {
           const antes = q.tipo; q.tipo = f.value;
           if (q.tipo === "escala5" || q.tipo === "escala10") q.opcoes = (EXT_PADRAO[q.tipo] || []).slice();
           else if (q.tipo === "nuvem" || q.tipo === "aberta") q.opcoes = [];
+          else if (q.tipo === "triade") q.opcoes = ["Vértice do topo", "Vértice da esquerda", "Vértice da direita"];
+          else if (q.tipo === "mapa") q.opcoes = ["Menos", "Mais", "Menos", "Mais"];
           else if (antes === "escala5" || antes === "escala10" || antes === "nuvem" || antes === "aberta" || !q.opcoes.length) q.opcoes = ["Opção 1", "Opção 2"];
           guardarEst(); desenharProp(); previa(); return;
         }
@@ -434,6 +439,17 @@ function ficticio(q) {
   }
   if (q.tipo === "nuvem") return {total: n, palavras: [["produtividade", 7], ["tempo", 5], ["oportunidade", 4], ["dúvida", 3], ["apoio", 3], ["curiosidade", 2], ["eficiência", 2], ["risco", 2], ["aprendizado", 1], ["foco", 1], ["parceria", 1], ["inovação", 1]]};
   if (q.tipo === "aberta") return {total: 6, notas: ["Exemplo de resposta curta da plateia.", "Outra pessoa descreve uma ideia com um pouco mais de detalhe, para mostrar como o texto se acomoda no cartão.", "Uma terceira resposta, objetiva.", "Mais um exemplo de contribuição.", "Resposta fictícia para o protótipo.", "Última resposta de exemplo."]};
+  if (q.tipo === "triade" || q.tipo === "mapa") {
+    // Pontos fictícios com uma concentração e alguma dispersão, para o protótipo
+    let sd = q.pergunta.length; const r = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+    const marcas = Array.from({length: 34}, (_, i) => {
+      if (q.tipo === "mapa") { const c = i % 3 ? [32, 70] : [72, 35]; return [Math.max(0, Math.min(100, c[0] + (r() - .5) * 46)), Math.max(0, Math.min(100, c[1] + (r() - .5) * 46))]; }
+      let w = [r() * (i % 4 ? 1.6 : .5), r(), r() * .7]; const s = w[0] + w[1] + w[2]; return w.map(v => Math.round(v / s * 1000) / 1000);
+    });
+    if (q.tipo === "mapa") { const quad = [0, 0, 0, 0]; marcas.forEach(m => quad[(m[1] >= 50 ? 0 : 2) + (m[0] >= 50 ? 1 : 0)]++); return {total: marcas.length, marcas, media: [0, 1].map(k => Math.round(marcas.reduce((a, m) => a + m[k], 0) / marcas.length * 10) / 10), quadrantes: quad}; }
+    const zonas = [0, 0, 0, 0]; marcas.forEach(w => { const m = Math.max(...w); zonas[m < .45 ? 3 : w.indexOf(m)]++; });
+    return {total: marcas.length, marcas, media: [0, 1, 2].map(k => Math.round(marcas.reduce((a, m) => a + m[k], 0) / marcas.length * 1000) / 1000), zonas};
+  }
   return {total: 0};
 }
 function previa() {
