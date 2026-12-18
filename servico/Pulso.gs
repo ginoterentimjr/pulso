@@ -511,30 +511,30 @@ function rotulosMapa(op) {
   return q;
 }
 function triadeSlides(p, a, op, tom, y) {
-  var lado = 230, hT = lado * 0.866, x0 = M + 70, top = y + 18, base = top + hT;
+  var lado = 210, hT = lado * 0.866, x0 = (W - lado) / 2, top = y + 20, base = top + hT;
   var A = [x0 + lado / 2, top], B = [x0, base], C = [x0 + lado, base];
-  p.forma(x0, top, lado, hT, claro(tom, 0.9), {forma: 'TRIANGLE', borda: tom, esp: 1.2});
+  p.forma(x0, top, lado, hT, claro(tom, 0.85), {forma: 'TRIANGLE', borda: tom, esp: 1.2});
   a.marcas.slice(0, 300).forEach(function (r) {
     var px = r[0] * A[0] + r[1] * B[0] + r[2] * C[0], py = r[0] * A[1] + r[1] * B[1] + r[2] * C[1];
-    p.forma(px - 3.5, py - 3.5, 7, 7, tom, {forma: 'ELLIPSE', alfa: 0.55});
+    p.forma(px - 3.5, py - 3.5, 7, 7, tom, {forma: 'ELLIPSE', alfa: 0.6});
   });
   var mx = a.media[0] * A[0] + a.media[1] * B[0] + a.media[2] * C[0], my = a.media[0] * A[1] + a.media[1] * B[1] + a.media[2] * C[1];
   p.forma(mx - 8, my - 8, 16, 16, null, {forma: 'ELLIPSE', borda: COR.tinta, esp: 2});
-  p.texto(A[0] - 80, top - 20, 160, 14, [[cortar(op[0] || 'A', 40), {t: 9.5, neg: true, cor: COR.tinta}]], {al: 'CENTER'});
-  p.texto(B[0] - 70, base + 6, 140, 26, [[cortar(op[1] || 'B', 40), {t: 9.5, neg: true, cor: COR.tinta}]], {al: 'CENTER'});
-  p.texto(C[0] - 70, base + 6, 140, 26, [[cortar(op[2] || 'C', 40), {t: 9.5, neg: true, cor: COR.tinta}]], {al: 'CENTER'});
-  var lx = x0 + lado + 70, ly = top + 6, nomes = ['Perto de ' + (op[0] || 'A'), 'Perto de ' + (op[1] || 'B'), 'Perto de ' + (op[2] || 'C'), 'No equilíbrio'];
-  p.texto(lx, ly, W - lx - M, 14, [['MÉDIA DA PLATEIA', {t: 8, neg: true, cor: tom}]]); ly += 18;
-  [0, 1, 2].forEach(function (i) { p.texto(lx, ly, W - lx - M, 16, [[Math.round(a.media[i] * 100) + '%  ', {t: 13, neg: true, cor: tom}], [cortar(op[i] || '', 46), {t: 10.5, cor: COR.corpo}]]); ly += 20; });
-  ly += 8; p.texto(lx, ly, W - lx - M, 14, [['ONDE AS PESSOAS SE POSICIONARAM', {t: 8, neg: true, cor: tom}]]); ly += 18;
-  nomes.forEach(function (n, i) { p.texto(lx, ly, W - lx - M, 16, [[a.zonas[i] + '  ', {t: 13, neg: true, cor: tom}], [cortar(n, 50), {t: 10.5, cor: COR.corpo}]]); ly += 20; });
-  return Math.max(base + 40, ly + 10);
+  p.texto(A[0] - 110, top - 20, 220, 14, [[cortar(op[0] || 'A', 50), {t: 9.5, neg: true, cor: COR.tinta}]], {al: 'CENTER'});
+  p.texto(B[0] - 130, base - 10, 122, 30, [[cortar(op[1] || 'B', 50), {t: 9.5, neg: true, cor: COR.tinta}]], {al: 'END'});
+  p.texto(C[0] + 8, base - 10, 122, 30, [[cortar(op[2] || 'C', 50), {t: 9.5, neg: true, cor: COR.tinta}]]);
+  var cw = (W - 2 * M - 20) / 2, ly = base + 22, l1 = ly, l2 = ly, nomes = ['Perto de ' + (op[0] || 'A'), 'Perto de ' + (op[1] || 'B'), 'Perto de ' + (op[2] || 'C'), 'No equilíbrio'];
+  p.texto(M, l1, cw, 12, [['MÉDIA DA PLATEIA', {t: 8, neg: true, cor: tom}]]); l1 += 16;
+  [0, 1, 2].forEach(function (i) { p.texto(M, l1, cw, 26, [[Math.round(a.media[i] * 100) + '%  ', {t: 12, neg: true, cor: tom}], [cortar(op[i] || '', 60), {t: 9.5, cor: COR.corpo}]]); l1 += 26; });
+  p.texto(M + cw + 20, l2, cw, 12, [['ONDE AS PESSOAS SE POSICIONARAM', {t: 8, neg: true, cor: tom}]]); l2 += 16;
+  nomes.forEach(function (n, i) { p.texto(M + cw + 20, l2, cw, 26, [[a.zonas[i] + '  ', {t: 12, neg: true, cor: tom}], [cortar(n, 60), {t: 9.5, cor: COR.corpo}]]); l2 += 26; });
+  return Math.max(l1, l2) + 8;
 }
 function mapaSlides(p, a, op, tom, y) {
   var q = rotulosMapa(op), lado = 230, x0 = M + 70, top = y + 10, mid = lado / 2;
-  [[0, 0, 0.92], [mid, 0, 0.86], [0, mid, 0.95], [mid, mid, 0.9]].forEach(function (c) { p.forma(x0 + c[0], top + c[1], mid, mid, claro(tom, c[2])); });
+  [[0, 0, 0.82], [mid, 0, 0.74], [0, mid, 0.9], [mid, mid, 0.8]].forEach(function (c) { p.forma(x0 + c[0], top + c[1], mid, mid, claro(tom, c[2])); });
   p.forma(x0, top, lado, lado, null, {borda: tom, esp: 1.2});
-  a.marcas.slice(0, 300).forEach(function (r) { var px = x0 + r[0] / 100 * lado, py = top + (1 - r[1] / 100) * lado; p.forma(px - 3.5, py - 3.5, 7, 7, tom, {forma: 'ELLIPSE', alfa: 0.55}); });
+  a.marcas.slice(0, 300).forEach(function (r) { var px = x0 + r[0] / 100 * lado, py = top + (1 - r[1] / 100) * lado; p.forma(px - 3.5, py - 3.5, 7, 7, tom, {forma: 'ELLIPSE', alfa: 0.75}); });
   var mx = x0 + a.media[0] / 100 * lado, my = top + (1 - a.media[1] / 100) * lado; p.forma(mx - 8, my - 8, 16, 16, null, {forma: 'ELLIPSE', borda: COR.tinta, esp: 2});
   p.texto(x0, top + lado + 6, mid, 14, [['← ' + cortar(q.x0, 28), {t: 8.5, cor: COR.muted}]]);
   p.texto(x0 + mid, top + lado + 6, mid, 14, [[cortar(q.x1, 28) + ' →', {t: 8.5, cor: COR.muted}]], {al: 'END'});
