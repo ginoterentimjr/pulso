@@ -6,7 +6,7 @@
  * Implantação: Implantar > Nova implantação > App da Web; executar como: eu; acesso: qualquer pessoa.
  * Primeira vez: executar a função configurar() no editor e autorizar; o token de administração aparece no registro.
  */
-var VERSAO = '2026-12-18b';
+var VERSAO = '2026-12-19a';
 var BASE = 'https://ginoterentimjr.github.io/pulso/';
 var IMG = BASE + 'img/relatorio/';
 var MODELO_IA = 'claude-opus-5-5';
@@ -39,6 +39,9 @@ function doPost(e) {
     if (a === 'painel') return saida(acaoPainel(req));
     if (a === 'gatilho') return saida(acaoGatilho(req));
     if (a === 'contato') return saida(acaoContato(req));
+    if (a === 'cert_pedir') return saida(acaoCertPedir(req));
+    if (a === 'cert_status') return saida(acaoCertStatus(req));
+    if (a === 'cert_verificar') return saida(acaoCertVerificar(req));
     if (!admin(req)) return saida({ok: false, erro: 'acesso'});
     if (a === 'estado') return saida(acaoEstado());
     if (a === 'salvar_evento') return saida(acaoSalvarEvento(req));
@@ -52,6 +55,8 @@ function doPost(e) {
     if (a === 'assistente') return saida(acaoAssistente(req));
     if (a === 'aplicar_questionario') return saida(acaoAplicarQuestionario(req));
     if (a === 'chave_ia') return saida(acaoChaveIA(req));
+    if (a === 'cert_listar') return saida(acaoCertListar(req));
+    if (a === 'cert_decidir') return saida(acaoCertDecidir(req));
     return saida({ok: false, erro: 'acao'});
   } catch (x) {
     console.error(x && x.stack || x);
@@ -1257,3 +1262,112 @@ function acaoAplicarQuestionario(req) {
 
 // Manutenção: limpa o alerta da IA depois de resolvida a causa (executar no editor).
 function limparAlertaIA() { props().deleteProperty('ERRO_IA'); }
+
+// ============================================================ certificados de participação
+// Pedido com autodeclaração no workbook; validação da presença pela equipe; emissão com código de verificação.
+var CERT_TURMAS = {
+  smpo2026: {curso: 'Scrum Master e Product Owner 2026', periodo: 'de 15 a 18 de dezembro de 2026', horas: 12,
+    workbook: 'https://ginoterentimjr.github.io/smpo2026-workbook/'}
+};
+var CERT_CAB = ['turma', 'email', 'nome', 'pedido_em', 'status', 'codigo', 'emitido_em', 'observacao', 'avisado_em'];
+var _CERT = null;
+function certPlanilha() {
+  if (_CERT) return _CERT;
+  var p = props(), id = p.getProperty('CERT_PLANILHA');
+  if (id) {
+    for (var t = 0; t < 5; t++) {
+      try { _CERT = SpreadsheetApp.openById(id); return _CERT; } catch (x) { Utilities.sleep(300 * (t + 1)); }
+    }
+    throw new Error('planilha_indisponivel');
+  }
+  _CERT = SpreadsheetApp.create('Certificados · Dados');
+  p.setProperty('CERT_PLANILHA', _CERT.getId());
+  try { DriveApp.getFileById(_CERT.getId()).moveTo(pasta()); } catch (x) {}
+  var a = _CERT.getSheets()[0]; a.setName('Pedidos'); a.getRange(1, 1, 1, CERT_CAB.length).setValues([CERT_CAB]).setFontWeight('bold'); a.setFrozenRows(1);
+  return _CERT;
+}
+function certAba() { return certPlanilha().getSheetByName('Pedidos'); }
+function certLinhas() {
+  var a = certAba(), n = a.getLastRow();
+  if (n < 2) return [];
+  return a.getRange(2, 1, n - 1, CERT_CAB.length).getValues().map(function (r, i) {
+    var o = {linha: i + 2}; CERT_CAB.forEach(function (c, k) { o[c] = String(r[k] == null ? '' : r[k]); }); return o;
+  });
+}
+function certEmail(v) { v = String(v || '').trim().toLowerCase(); return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) && v.length <= 120 ? v : ''; }
+function certNome(v) { v = seguro(v, 90); return v.length >= 5 && v.indexOf(' ') > 0 ? v : ''; }
+function certCodigo() { return aleatorio(4, 'ABCDEFGHJKMNPQRSTUVWXYZ23456789') + '-' + aleatorio(4, 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'); }
+
+function acaoCertPedir(req) {
+  var turma = String(req.turma || ''), T = CERT_TURMAS[turma];
+  if (!T) return {ok: false, erro: 'turma'};
+  var email = certEmail(req.email), nome = certNome(req.nome);
+  if (!email) return {ok: false, erro: 'email'};
+  if (!nome) return {ok: false, erro: 'nome'};
+  if (req.declaro !== true) return {ok: false, erro: 'declaracao'};
+  var trava = LockService.getScriptLock(); trava.waitLock(20000);
+  try {
+    var ex = certLinhas().filter(function (r) { return r.turma === turma && r.email === email; })[0];
+    if (ex) {
+      if (ex.status !== 'Aprovado') certAba().getRange(ex.linha, 3).setValue(nome);
+      return {ok: true, status: ex.status, ja: true};
+    }
+    certAba().appendRow([turma, email, nome, agora(), 'Em validação', '', '', '', '']);
+    return {ok: true, status: 'Em validação'};
+  } finally { trava.releaseLock(); }
+}
+function acaoCertStatus(req) {
+  var turma = String(req.turma || ''), email = certEmail(req.email);
+  if (!CERT_TURMAS[turma] || !email) return {ok: false, erro: 'dados'};
+  var r = certLinhas().filter(function (x) { return x.turma === turma && x.email === email; })[0];
+  if (!r) return {ok: true, status: 'Sem pedido'};
+  var o = {ok: true, status: r.status, observacao: r.status === 'Não atende' ? r.observacao : ''};
+  if (r.status === 'Aprovado') { var T = CERT_TURMAS[turma]; o.nome = r.nome; o.codigo = r.codigo; o.emitido = r.emitido_em; o.curso = T.curso; o.periodo = T.periodo; o.horas = T.horas; }
+  return o;
+}
+function acaoCertVerificar(req) {
+  var c = String(req.codigo || '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(c)) return {ok: false, erro: 'codigo'};
+  var r = certLinhas().filter(function (x) { return x.codigo === c && x.status === 'Aprovado'; })[0];
+  if (!r) return {ok: false, erro: 'nao_encontrado'};
+  var T = CERT_TURMAS[r.turma] || {};
+  return {ok: true, nome: r.nome, curso: T.curso, periodo: T.periodo, horas: T.horas, emitido: r.emitido_em};
+}
+function acaoCertListar(req) {
+  var turma = String(req.turma || '');
+  return {ok: true, pedidos: certLinhas().filter(function (r) { return !turma || r.turma === turma; })};
+}
+// Admin: {turma, decisoes: [{email, status: 'Aprovado'|'Não atende'|'Em validação', observacao}], avisar: true|false}
+function acaoCertDecidir(req) {
+  var turma = String(req.turma || ''), T = CERT_TURMAS[turma];
+  if (!T) return {ok: false, erro: 'turma'};
+  var trava = LockService.getScriptLock(); trava.waitLock(20000);
+  var feitos = [], avisos = 0;
+  try {
+    var a = certAba(), linhas = certLinhas();
+    (req.decisoes || []).forEach(function (d) {
+      var email = certEmail(d.email), st = String(d.status || '');
+      if (!email || ['Aprovado', 'Não atende', 'Em validação'].indexOf(st) < 0) return;
+      var r = linhas.filter(function (x) { return x.turma === turma && x.email === email; })[0];
+      if (!r) return;
+      a.getRange(r.linha, 5).setValue(st);
+      a.getRange(r.linha, 8).setValue(seguro(d.observacao || '', 300));
+      if (st === 'Aprovado' && !r.codigo) {
+        r.codigo = certCodigo(); a.getRange(r.linha, 6).setValue(r.codigo);
+        a.getRange(r.linha, 7).setValue(Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM/yyyy'));
+      }
+      if (req.avisar === true && st === 'Aprovado' && !r.avisado_em) {
+        MailApp.sendEmail({to: email, replyTo: Session.getEffectiveUser().getEmail(), name: 'Gino Terentim',
+          subject: 'Seu certificado do curso ' + T.curso + ' está liberado',
+          htmlBody: '<div style="font-family:Arial,sans-serif;font-size:15px;color:#2A211C;line-height:1.55">Olá, ' + r.nome.split(' ')[0] + '.<br><br>' +
+            'O seu certificado de participação no curso <b>' + T.curso + '</b> está liberado. Para baixar em PDF, abra o workbook do curso, ' +
+            'vá até <b>Meu certificado</b> e informe o mesmo e-mail do pedido.<br><br>' +
+            '<a href="' + T.workbook + '#certificado" style="background:#E5662C;color:#fff;text-decoration:none;padding:10px 18px;border-radius:999px;font-weight:bold">Baixar o meu certificado</a><br><br>' +
+            'Código de verificação: <b>' + r.codigo + '</b><br><br>Bons estudos e boa prova!<br>Gino Terentim · Rethinking Learning</div>'});
+        a.getRange(r.linha, 9).setValue(agora()); avisos++;
+      }
+      feitos.push(email);
+    });
+  } finally { trava.releaseLock(); }
+  return {ok: true, atualizados: feitos.length, avisos: avisos};
+}
