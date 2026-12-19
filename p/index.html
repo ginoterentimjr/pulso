@@ -13,7 +13,25 @@ body.escuro{--paper:#1B1512;--card:#241C18;--ink:#FBEEE5;--body:#E8DCCD;--muted:
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font-family:Poppins,system-ui,sans-serif}
 body{display:flex;flex-direction:column;font-size:clamp(11px,1.02vw,22px)}
-body.embed{font-size:min(1.02vw,1.8vh)}
+body.embed{font-size:min(2.9vw,3.7vh)}
+/* No slide (quadro do PowerPoint), o painel ocupa o espaço inteiro: sem rodapé, cabeçalho enxuto, letra grande. */
+body.embed footer,body.embed .marca{display:none}
+body.embed header{padding:.55em .9em;gap:.9em}
+body.embed .tit small{font-size:.62em}
+body.embed .tit h1{font-size:1.15em;max-height:3.5em;margin-top:.15em}
+body.embed .total b{font-size:2em}
+body.embed .total span{font-size:.55em}
+body.embed .qr{padding:.3em;border-radius:.5em}.body.embed .qr div:last-child{display:none}
+body.embed .qr>div:last-child{display:none}
+body.embed .qr .cod{width:3.2em;height:3.2em}
+body.embed main{padding:.6em .7em .7em}
+body.embed .palco-dados{padding:1em 1.2em;border-radius:.8em}
+body.embed .barras{flex:1;margin:0;justify-content:space-evenly;gap:.4em}
+body.embed .barra{font-size:1.05em;gap:.35em .8em;grid-template-columns:1fr 3.6em}
+body.embed .barra .n{grid-column:1/-1}
+body.embed .barra .tr{height:1.1em}
+body.embed .vazio{font-size:1.05em;text-align:center}
+@media (min-aspect-ratio:2/1){body.embed .barra{grid-template-columns:minmax(10em,34%) 1fr 4em}body.embed .barra .n{grid-column:auto}}
 header{flex:none;background:var(--dark) url(../img/cabecalho.jpg) center/cover;color:var(--creme);display:flex;align-items:center;gap:1.6em;padding:1em 1.8em}
 .marca{display:flex;align-items:center;gap:.7em;padding-right:1.6em;border-right:1px solid rgba(201,162,77,.35)}
 .marca img{height:2.6em}

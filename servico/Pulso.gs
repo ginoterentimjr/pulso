@@ -6,7 +6,7 @@
  * Implantação: Implantar > Nova implantação > App da Web; executar como: eu; acesso: qualquer pessoa.
  * Primeira vez: executar a função configurar() no editor e autorizar; o token de administração aparece no registro.
  */
-var VERSAO = '2026-12-18';
+var VERSAO = '2026-12-18b';
 var BASE = 'https://ginoterentimjr.github.io/pulso/';
 var IMG = BASE + 'img/relatorio/';
 var MODELO_IA = 'claude-opus-5-5';
@@ -84,15 +84,31 @@ function configurar() {
   return p.getProperty('ADMIN');
 }
 
+// A planilha nunca é recriada quando já existe uma registrada: uma falha passageira do Google
+// (comum com muitos acessos simultâneos) não pode trocar a base de dados no meio de uma aula.
+var _PLANILHA = null;
 function planilha() {
-  var p = props(), id = p.getProperty('PLANILHA'), ss = null;
-  if (id) { try { ss = SpreadsheetApp.openById(id); } catch (x) { ss = null; } }
-  if (!ss) {
-    ss = SpreadsheetApp.create('Pulso · Dados');
-    p.setProperty('PLANILHA', ss.getId());
-    try { DriveApp.getFileById(ss.getId()).moveTo(pasta()); } catch (x) {}
+  if (_PLANILHA) return _PLANILHA;
+  var p = props(), id = p.getProperty('PLANILHA');
+  if (id) {
+    for (var t = 0; t < 5; t++) {
+      try { _PLANILHA = SpreadsheetApp.openById(id); return _PLANILHA; } catch (x) { Utilities.sleep(300 * (t + 1)); }
+    }
+    throw new Error('planilha_indisponivel');
   }
-  return ss;
+  _PLANILHA = SpreadsheetApp.create('Pulso · Dados');
+  p.setProperty('PLANILHA', _PLANILHA.getId());
+  try { DriveApp.getFileById(_PLANILHA.getId()).moveTo(pasta()); } catch (x) {}
+  return _PLANILHA;
+}
+
+// Uso único: aponta o serviço de volta para a planilha original.
+function restaurarPlanilha() {
+  var id = '1ryiUubd2p1uioNRh9iT_9FqACtSEd40I7mETCQp19LI';
+  SpreadsheetApp.openById(id);
+  props().setProperty('PLANILHA', id);
+  CacheService.getScriptCache().removeAll(['tab_Eventos', 'tab_Interacoes', 'tab_Respostas']);
+  console.log('PLANILHA = ' + id);
 }
 
 function pasta() {

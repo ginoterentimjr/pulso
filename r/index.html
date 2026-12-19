@@ -244,16 +244,27 @@ if (parametro("demo") !== null) {
   parent.postMessage({tipo: "pulso-demo-pronto"}, "*");
 } else (async () => {
   if (!ID && !EV) { $("#area").innerHTML = '<div class="aviso">Link incompleto. Confira o QR code.</div>'; return; }
+  // Falha passageira do serviço não vira "não encontrado": tenta de novo, com intervalo crescente.
+  const insistir = async (req) => {
+    let r = null;
+    for (let t = 0; t < 8; t++) {
+      try { r = await chamar(req); } catch (e) { r = null; }
+      if (r && (r.ok || r.erro === "nao_encontrado" || r.erro === "nao_encontrada")) return r;
+      $("#area").innerHTML = '<div class="aviso">Conectando ao Pulso...</div>';
+      await new Promise(ok => setTimeout(ok, 800 * (t + 1)));
+    }
+    return r || {ok: false, erro: "rede"};
+  };
   try {
     if (EV) {
-      const s = await chamar({acao: "sequencia", e: EV});
+      const s = await insistir({acao: "sequencia", e: EV});
       if (!s.ok) { $("#area").innerHTML = '<div class="aviso">Evento não encontrado. Confira o QR code.</div>'; return; }
       FILA = s.interacoes; POS = 0;
       if (!FILA.length) { $("#evento").textContent = s.evento.nome; return encerrada(); }
       const pend = FILA.findIndex(x => { try { return localStorage.getItem("pulso_r_" + x.id) !== "1"; } catch (e) { return true; } });
       POS = pend < 0 ? FILA.length - 1 : pend; abrir(); return;
     }
-    const j = await chamar({acao: "config", i: ID});
+    const j = await insistir({acao: "config", i: ID});
     if (!j.ok) { $("#area").innerHTML = '<div class="aviso">Interação não encontrada. Confira o QR code.</div>'; return; }
     FILA = [j.interacao]; POS = 0; abrir();
   } catch (e) { $("#area").innerHTML = '<div class="aviso">Sem conexão no momento. Tente de novo em alguns segundos.</div>'; }
